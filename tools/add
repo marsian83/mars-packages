@@ -1,0 +1,168 @@
+#!/usr/bin/env bash
+# Adds packages to a repository folder and its signed database.
+#   tools/add REPO_DIR PACKAGE_FILE...
+#   tools/add --resign REPO_DIR        sign the listed packages and the database again
+# MARS_SIGNING_KEY is the fingerprint of the subkey that signs (gpg must be able to use it
+# without asking); the database is always signed with it.
+# A package that arrives with its .sig beside it keeps that signature. That is how a package is
+# promoted from mars-testing to mars unchanged, and mars takes only packages mars-testing lists,
+# byte for byte. One without a .sig is signed here.
+# Every package is checked before anything is written: a different file of the same name, or a
+# version not newer than the one the database lists, stops the run. Signatures are checked
+# before the database changes, and the database is rebuilt in a copy that replaces it only once
+# its own signature checks out. A run that stops part way leaves REPO_DIR/.pending; the next run
+# (with or without packages of its own) finishes those first. The folder's name is the
+# repository's.
+set -euo pipefail
+here=$(dirname "$(realpath "$0")")
+. "$here/lib.sh"
+resign=
+if [ "${1:-}" = --resign ]; then resign=1; shift; fi
+dir=${1:?usage: tools/add REPO_DIR PACKAGE_FILE... | tools/add --resign REPO_DIR}
+shift
+name=$(basename "$dir")
+case $name in mars | mars-testing) ;; *) echo "add: $name is not a Mars repository" >&2; exit 2 ;; esac
+mkdir -p "$dir"
+dir=$(realpath "$dir")
+db=$dir/$name.db.tar.zst
+pending=$dir/.pending
+staging=$dir/.staging
+[ -n "$resign" ] || [ $# -gt 0 ] || [ -f "$pending" ] || [ -d "$staging" ] ||
+  { echo "usage: tools/add REPO_DIR PACKAGE_FILE..." >&2; exit 2; }
+[ -n "${MARS_SIGNING_KEY:-}" ] || { echo "add: set MARS_SIGNING_KEY to the signing key fingerprint" >&2; exit 2; }
+key=$MARS_SIGNING_KEY!
+exec 9>"$dir/.lock"
+flock 9
+# a promotion reads mars-testing: it must not change meanwhile
+if [ "$name" = mars ]; then
+  mkdir -p "$(dirname "$dir")/mars-testing"
+  exec 8>"$(dirname "$dir")/mars-testing/.lock"
+  flock 8
+fi
+
+fail() { echo "add: $*" >&2; exit 1; }
+# moves a checked database and its signature from staging into place; a run stopped part way
+# leaves the staging copy marked complete, and the next run finishes the move first
+install_staged_database() {
+  local database file
+  for database in db files; do
+    for file in "$name.$database.tar.zst.sig" "$name.$database.tar.zst"; do
+      [ ! -e "$staging/$file" ] || mv "$staging/$file" "$dir/"
+    done
+    ln -sfn "$name.$database.tar.zst" "$dir/$name.$database"
+    ln -sfn "$name.$database.tar.zst.sig" "$dir/$name.$database.sig"
+  done
+  rm -rf "$staging" "$pending"
+}
+[ ! -f "$staging/complete" ] || install_staged_database
+package_info() { bsdtar -xOf "$1" .PKGINFO | sed -n "s/^$2 = //p"; }
+sign() { gpg --batch --yes --local-user "$key" --detach-sign --no-armor --output "$2" "$1"; }
+
+testing=$(dirname "$dir")/mars-testing
+declare -A listed_version listed_sha256 testing_sha256 given
+listed=$(listing "$db")
+while read -r file sum package version; do
+  [ -n "$file" ] || continue
+  listed_version[$package]=$version
+  listed_sha256[$file]=$sum
+done <<<"$listed"
+if [ "$name" = mars ]; then
+  listed=$(listing "$testing/mars-testing.db.tar.zst")
+  while read -r file sum _; do [ -z "$file" ] || testing_sha256[$file]=$sum; done <<<"$listed"
+fi
+
+# a package that comes without a signature is signed here, and the signature checked, before
+# anything is written to the folder
+signed=$(mktemp -d)
+trap 'rm -rf "$signed"' EXIT
+
+new=()
+for package in "$@"; do
+  file=$(basename "$package")
+  [[ $file == *.pkg.tar.zst ]] || fail "$file is not a package"
+  # GitHub renames release files with other characters (an epoch's colon among them), and
+  # pacman would then ask for a name that isn't there
+  [[ $file =~ ^[A-Za-z0-9._-]+$ ]] || fail "$file has a character GitHub renames"
+  if [ -e "$dir/$file" ]; then
+    cmp -s "$package" "$dir/$file" || fail "a different $file is already in $name"
+    continue
+  fi
+  package_name=$(package_info "$package" pkgname)
+  version=$(package_info "$package" pkgver)
+  [ -z "${given[$package_name]:-}" ] || fail "$file and ${given[$package_name]} are both $package_name: add one"
+  given[$package_name]=$file
+  old=${listed_version[$package_name]:-}
+  if [ -n "$old" ] && [ "$(vercmp "$version" "$old")" -le 0 ]; then
+    fail "$file is not newer than $package_name $old, which $name already has"
+  fi
+  if [ "$name" = mars ] && { [ "${testing_sha256[$file]:-}" != "$(sha256 "$package")" ] ||
+    ! cmp -s "$package.sig" "$testing/$file.sig"; }; then
+    fail "$file is not in mars-testing with its signature: [mars] only takes packages promoted from there"
+  fi
+  if [ -f "$package.sig" ]; then
+    "$here/verify" --package "$package" >/dev/null
+  else
+    ln -s "$(realpath "$package")" "$signed/$file"
+    sign "$package" "$signed/$file.sig"
+    "$here/verify" --package "$signed/$file" >/dev/null
+  fi
+  new+=("$package")
+done
+
+for package in "${new[@]}"; do
+  basename "$package" >>"$pending"
+done
+for package in "${new[@]}"; do
+  file=$(basename "$package")
+  if [ -f "$package.sig" ]; then
+    cp "$package.sig" "$dir/$file.sig.part"
+  else
+    cp "$signed/$file.sig" "$dir/$file.sig.part"
+  fi
+  cp "$package" "$dir/$file.part"
+  mv "$dir/$file.sig.part" "$dir/$file.sig"
+  mv "$dir/$file.part" "$dir/$file"
+done
+
+queue=()
+# signing again covers what the database lists, each file checked against its checksum there
+# first; older versions keep their old signatures, which a revoked subkey leaves invalid
+if [ -n "$resign" ]; then
+  for file in "${!listed_sha256[@]}"; do
+    [ "$(sha256 "$dir/$file")" = "${listed_sha256[$file]}" ] || fail "$file differs from $name.db"
+  done
+  for file in "${!listed_sha256[@]}"; do
+    sign "$dir/$file" "$dir/$file.sig.part"
+    mv "$dir/$file.sig.part" "$dir/$file.sig"
+    queue+=("$dir/$file")
+  done
+fi
+if [ -f "$pending" ]; then
+  while IFS= read -r file; do
+    if [ -f "$dir/$file" ]; then
+      queue+=("$dir/$file")
+    else
+      echo "add: $file was never copied in; add it again" >&2
+    fi
+  done < <(sort -u "$pending")
+fi
+if [ ${#queue[@]} = 0 ]; then
+  rm -rf "$staging" "$pending"
+  "$here/verify" "$dir"
+  exit
+fi
+"$here/verify" --package "${queue[@]}" >/dev/null
+
+rm -rf "$staging"
+mkdir "$staging"
+for database in db files; do
+  for suffix in "" .sig; do
+    source=$dir/$name.$database.tar.zst$suffix
+    [ ! -f "$source" ] || cp "$source" "$staging/"
+  done
+done
+repo-add --quiet --sign --key "$key" --prevent-downgrade "$staging/$name.db.tar.zst" "${queue[@]}"
+"$here/verify" --package "$staging/$name.db.tar.zst" "$staging/$name.files.tar.zst" >/dev/null
+touch "$staging/complete"
+install_staged_database
+"$here/verify" "$dir"
