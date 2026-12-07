@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Lets gpg reach a Ledger's OpenPGP app through pcscd. libccid accepts only the readers its own
+# bundle lists (ifd-ccid.bundle), so this adds the Ledger ids to that list. An update of the ccid
+# package puts the stock list back: run this again then. Run it with sudo.
+set -euo pipefail
+[ "$(id -u)" = 0 ] || { echo "ledger-reader: run with sudo" >&2; exit 1; }
+plist=/usr/lib/pcsc/drivers/ifd-ccid.bundle/Contents/Info.plist
+[ -f "$plist" ] || { echo "ledger-reader: install ccid and pcsclite first" >&2; exit 1; }
+if grep -q '<string>Ledger Flex (OpenPGP)</string>' "$plist"; then
+  echo "ledger-reader: the Ledger readers are already listed"
+  exit 0
+fi
+cp -n "$plist" "$plist.stock"
+python3 -I - "$plist" <<'EOF'
+import os, re, sys
+path = sys.argv[1]
+text = open(path).read()
+devices = [("0x2C97", "0x4000", "Ledger Nano X (OpenPGP)"),
+           ("0x2C97", "0x5000", "Ledger Nano S Plus (OpenPGP)"),
+           ("0x2C97", "0x6000", "Ledger Stax (OpenPGP)"),
+           ("0x2C97", "0x7000", "Ledger Flex (OpenPGP)")]
+for key, column in (("ifdVendorID", 0), ("ifdProductID", 1), ("ifdFriendlyName", 2)):
+    strings = "".join(f"\n\t\t<string>{d[column]}</string>" for d in devices)
+    text, n = re.subn(rf"(<key>{key}</key>\s*<array>.*?)(\s*</array>)", rf"\g<1>{strings}\g<2>",
+                      text, count=1, flags=re.S)
+    assert n == 1, key
+with open(path + ".new", "w") as new:
+    new.write(text)
+os.replace(path + ".new", path)
+EOF
+systemctl restart pcscd.socket 2>/dev/null || true
+systemctl stop pcscd.service 2>/dev/null || true
+echo "ledger-reader: done; open the OpenPGP app on the Ledger again"

@@ -1,0 +1,286 @@
+#!/usr/bin/env bash
+# Creates the Mars signing key, once, on the machine of the person who holds it, with a Ledger
+# running Ledger's OpenPGP app:
+#   tools/ceremony OUT_DIR
+#   tools/ceremony --restore-ledger OUT_DIR    after an update of the Ledger's OpenPGP app wiped
+#                                              its keys, or on a new Ledger (same 24 words)
+#
+# 1. The Ledger. Its OpenPGP app makes a decryption key from the Ledger's 24 words (seed mode).
+#    A drill encrypts a note to it, has the app reinstalled (which wipes its keys), makes the key
+#    again and decrypts the note: the backups below can then always be opened, with this Ledger
+#    or another restored from the same words.
+# 2. The Mars key, made with networking off: a primary key that only certifies, the signing
+#    subkey the build machine signs with, and a standby signing subkey that takes over if that
+#    one is ever revoked (SECURITY.md), all ed25519. Its secret parts exist unencrypted only in a
+#    folder in RAM, in a scope that may not swap, with sleep held off, wiped at the end.
+# 3. The primary key with both subkeys and the signing subkey on its own, each encrypted to the
+#    Ledger; the primary key's revocation certificate; the public keys (the Mars key and the
+#    Ledger's) and KEY-INFO.txt.
+# 4. A drill restores both backups and signs with each. Only then do they land in OUT_DIR, and
+#    mars.gpg and mars-trusted in packages/mars-keyring.
+set -euo pipefail
+repo=$(dirname "$(dirname "$(realpath "$0")")")
+uid=${MARS_KEY_UID:-Mars Linux Packages}
+subkey_lifetime=2y
+
+say() { printf '\n== %s\n' "$*"; }
+fail() { echo "ceremony: $*" >&2; exit 1; }
+pause() { printf '\n>> %s\n   Press Enter when done. ' "$*"; read -r _ </dev/tty; }
+ask() { local reply; printf '\n>> %s [y/N] ' "$1"; read -r reply </dev/tty; [ "$reply" = y ]; }
+
+# the secret keys are files in RAM: they may not reach disk through swap or a hibernation image
+if [ -z "${MARS_CEREMONY_SCOPE:-}" ]; then
+  MARS_CEREMONY_SCOPE=1 exec systemd-inhibit --what=sleep:handle-lid-switch \
+    --who="Mars key ceremony" --why="secret keys are in RAM" \
+    systemd-run --user --scope --quiet --collect -p MemorySwapMax=0 -p MemoryZSwapMax=0 -- \
+    bash "$(realpath "$0")" "$@"
+fi
+cgroup=/sys/fs/cgroup$(sed -n 's/^0:://p' /proc/self/cgroup)
+[ "$(cat "$cgroup/memory.swap.max" 2>/dev/null)" = 0 ] ||
+  fail "could not keep this run out of swap (no memory.swap.max in $cgroup)"
+
+user_home=${GNUPGHOME:-$HOME/.gnupg}
+ugpg() { GNUPGHOME=$user_home gpg "$@"; }
+first_fingerprint() { awk -F: '$1 == "fpr" { print $10; exit }'; }
+# one command to the Ledger through gpg-agent's scdaemon; stops on its error
+scd() {
+  local reply
+  reply=$(GNUPGHOME=$user_home gpg-connect-agent "SCD $1" /bye)
+  grep -q '^OK' <<<"$reply" || fail "the Ledger refused $1: $(grep '^ERR' <<<"$reply")"
+}
+
+# PINs go in on the Ledger's own screen; without this gpg would ask on the computer
+scdaemon_conf=$user_home/scdaemon.conf
+if ! grep -qx enable-pinpad-varlen "$scdaemon_conf" 2>/dev/null; then
+  ask "Add enable-pinpad-varlen to $scdaemon_conf (the Ledger takes PINs on its own screen)?" ||
+    fail "the Ledger needs enable-pinpad-varlen"
+  mkdir -p -m 700 "$user_home"
+  [ ! -s "$scdaemon_conf" ] || [ -z "$(tail -c 1 "$scdaemon_conf")" ] || echo >>"$scdaemon_conf"
+  echo enable-pinpad-varlen >>"$scdaemon_conf"
+  gpgconf --kill scdaemon
+fi
+
+card_ready() {
+  until ugpg --card-status 2>/dev/null | grep -q '^Reader .*: Ledger'; do
+    pause "Plug in the Ledger, unlock it and open its OpenPGP app. (If gpg still can't see it,
+   run: sudo $repo/tools/ledger-reader)"
+  done
+}
+# the fingerprint of the Ledger's key in slot N: 2 signing, 3 decryption, 4 authentication
+card_fingerprint() { ugpg --card-status --with-colons | awk -F: -v n="$1" '$1 == "fpr" { print $n }'; }
+
+decryption_subkey() {
+  ugpg --with-colons --list-keys "$1" |
+    awk -F: '$1 == "sub" && $12 ~ /e/ { s = 1 } s && $1 == "fpr" { print $10; exit }'
+}
+
+# runs gpg with --command-fd and answers each prompt it names: PROMPT=ANSWER pairs, a prompt
+# given several times is answered in that order; then --, then gpg's arguments
+created=
+gpg_dialog() {
+  local -A answers=()
+  while [ "$1" != -- ]; do answers[${1%%=*}]+=${1#*=}$'\n'; shift; done
+  shift
+  local line prompt answer from to pid
+  coproc dialog { exec gpg --no-tty --command-fd 0 --status-fd 1 "$@"; }
+  # bash forgets a coproc's descriptors once it has exited: keep copies
+  pid=$dialog_PID
+  exec {from}<&"${dialog[0]}" {to}>&"${dialog[1]}"
+  while IFS= read -r line <&"$from"; do
+    case $line in
+      "[GNUPG:] GET_"*)
+        prompt=${line##* }
+        [ -n "${answers[$prompt]:-}" ] ||
+          { kill "$pid"; fail "gpg asked $prompt, which this script has no answer for"; }
+        answer=${answers[$prompt]%%$'\n'*}
+        answers[$prompt]=${answers[$prompt]#*$'\n'}
+        printf '%s\n' "$answer" >&"$to" ;;
+      "[GNUPG:] KEY_CREATED "*) read -r _ _ _ created _ <<<"$line" ;;
+    esac
+  done
+  exec {from}<&- {to}>&-
+  wait "$pid"
+}
+
+# makes the decryption key DECRYPTION_SUBKEY again on the Ledger, from its 24 words and with the
+# creation time it had, so it comes back with the same fingerprint
+regenerate_decryption_key() {
+  local created_at
+  created_at=$(ugpg --with-colons --list-keys "$1" | awk -F: -v k="$1" '
+    $1 == "sub" { c = $6 } $1 == "fpr" && $10 == k { print strftime("%Y%m%dT%H%M%S", c, 1) }')
+  say "The Ledger makes its decryption key again from its 24 words. Confirm on the Ledger."
+  scd "SETATTR KEY-ATTR --force 2 18 cv25519"
+  scd "GENKEY --force --timestamp=$created_at OPENPGP.2"
+  [ "$(card_fingerprint 3)" = "$1" ] ||
+    fail "the Ledger made a different key than $1: seed mode off, another slot, or other 24 words"
+  ugpg --card-status >/dev/null
+}
+
+if [ "${1:-}" = --restore-ledger ]; then
+  backup=${2:?usage: tools/ceremony --restore-ledger OUT_DIR}
+  ugpg --batch --quiet --import "$backup/ledger-key.asc"
+  ledger_primary=$(ugpg --with-colons --show-keys "$backup/ledger-key.asc" | first_fingerprint)
+  card_ready
+  regenerate_decryption_key "$(decryption_subkey "$ledger_primary")"
+  echo "ceremony: the Ledger opens the Mars backups again"
+  exit 0
+fi
+
+out=${1:?usage: tools/ceremony OUT_DIR | tools/ceremony --restore-ledger OUT_DIR}
+[ ! -e "$out" ] || fail "$out already exists"
+out=$(realpath -m "$out")
+mkdir -p "$(dirname "$out")"
+
+work=$(mktemp -d "${XDG_RUNTIME_DIR:?}/mars-ceremony.XXXXXX")
+[ "$(stat -f -c %T "$work")" = tmpfs ] || { rm -rf "$work"; fail "$XDG_RUNTIME_DIR is not in RAM"; }
+cleanup() {
+  local home
+  for home in "$work"/*/; do gpgconf --homedir "$home" --kill all 2>/dev/null || true; done
+  rm -rf "$work"
+}
+trap cleanup EXIT
+newhome() { mkdir -m 700 "$work/$1"; echo "$work/$1"; }
+# what ends up in OUT_DIR is gathered here, and moved there once the drills pass
+result=$work/result
+mkdir "$result"
+
+say "1. The Ledger"
+cat <<EOF
+Keep the laptop on its charger until the end. On the Ledger, in the OpenPGP app's Settings:
+  - Key slot: Slot 1 (the default);
+  - Seed mode: ON (the app starts with it on);
+  - UIF for Decryption: ON (decrypting then takes a press on the Ledger).
+EOF
+pause "Set those three on the Ledger."
+card_ready
+ledger=$(card_fingerprint 3)
+if [ -n "$ledger" ] && ugpg --list-keys "$ledger" >/dev/null 2>&1; then
+  echo "The Ledger already holds the key $ledger; using it."
+  ledger_primary=$(ugpg --with-colons --list-keys "$ledger" | first_fingerprint)
+else
+  ask "Make the Ledger's keys now? This replaces any keys in the app's Slot 1." ||
+    fail "stopped before making the Ledger's keys"
+  say "The Ledger's key types: ed25519, cv25519, ed25519. Confirm each on the Ledger."
+  scd "SETATTR KEY-ATTR --force 1 22 ed25519"
+  scd "SETATTR KEY-ATTR --force 2 18 cv25519"
+  scd "SETATTR KEY-ATTR --force 3 22 ed25519"
+  say "The Ledger makes its keys. Confirm on the Ledger when it asks."
+  gpg_dialog cardedit.prompt=admin cardedit.prompt=generate cardedit.prompt=quit \
+    cardedit.genkeys.backup_enc=n cardedit.genkeys.replace_keys=y \
+    keygen.valid=0 keygen.valid.okay=y keygen.name="Mars key backup (Ledger)" \
+    keygen.email= keygen.comment= keygen.userid.cmd=O -- --card-edit
+  [ -n "$created" ] || fail "the Ledger made no key"
+  ledger_primary=$created
+fi
+ledger_decrypt=$(decryption_subkey "$ledger_primary")
+[ -n "$ledger_decrypt" ] || fail "the Ledger's key has no decryption subkey"
+ugpg --armor --export "$ledger_primary" >"$result/ledger-key.asc"
+
+say "Drill: the Ledger's key comes back from its 24 words"
+drill=$(head -c 24 /dev/urandom | base64)
+printf '%s\n' "$drill" | ugpg --batch --trust-model always --encrypt --recipient "$ledger_decrypt!" \
+  --output "$work/drill.gpg"
+pause "In Ledger Wallet, uninstall the OpenPGP app and install it again (this wipes its keys).
+   Then open it on the Ledger and set UIF for Decryption to ON again (Slot 1, seed mode ON)."
+card_ready
+until [ -z "$(card_fingerprint 3)" ]; do
+  pause "The Ledger still holds its decryption key, so the app was not reinstalled. Uninstall and
+   install the OpenPGP app in Ledger Wallet, then open it on the Ledger."
+  card_ready
+done
+regenerate_decryption_key "$ledger_decrypt"
+say "Decrypting the drill note: press on the Ledger."
+[ "$(ugpg --batch --decrypt "$work/drill.gpg" 2>/dev/null)" = "$drill" ] ||
+  fail "the remade key could not open the drill note: the 24 words do not bring this key back,
+   so nothing may be encrypted to it. Stopped before the Mars key was made."
+echo "PASS: the Ledger's key came back from its 24 words"
+
+say "2. The Mars key"
+pause "Switch networking off now (Wi-Fi and cable). It stays off until the end."
+while [ -n "$(ip route show default; ip -6 route show default)" ]; do
+  ask "Networking still looks on. Go on anyway?" && break
+done
+mars=$(newhome mars)
+mgpg() { GNUPGHOME=$mars gpg --batch --pinentry-mode loopback --passphrase '' "$@"; }
+mgpg --quick-gen-key "$uid" ed25519 cert never 2>/dev/null
+primary=$(mgpg --with-colons --list-keys | first_fingerprint)
+mgpg --quick-add-key "$primary" ed25519 sign "$subkey_lifetime"
+mgpg --quick-add-key "$primary" ed25519 sign "$subkey_lifetime"
+mapfile -t subkeys < <(mgpg --with-colons --list-keys "$primary" |
+  awk -F: '$1 == "sub" { s = 1; next } s && $1 == "fpr" { print $10; s = 0 }')
+[ ${#subkeys[@]} = 2 ] || fail "expected two subkeys, found ${#subkeys[@]}"
+active=${subkeys[0]} standby=${subkeys[1]}
+
+say "3. Backups and public keys"
+encrypt() { ugpg --batch --trust-model always --encrypt --recipient "$ledger_decrypt!" --output "$1"; }
+mgpg --export-secret-keys "$primary" | encrypt "$result/mars-primary-secret.gpg"
+mgpg --export-secret-subkeys "$active!" | encrypt "$result/mars-signing-subkey-secret.gpg"
+cp "$mars/openpgp-revocs.d/$primary.rev" "$result/mars-revocation.asc"
+mgpg --armor --export "$primary" >"$result/mars-public.asc"
+mgpg --export "$primary" >"$work/mars.gpg"
+echo "$primary:4:" >"$work/mars-trusted"
+expiry() { mgpg --with-colons --list-keys "$primary" | awk -F: -v k="$1" '
+  $1 == "sub" { e = $7 } $1 == "fpr" && $10 == k { print strftime("%F", e, 1) }'; }
+cat >"$result/KEY-INFO.txt" <<EOF
+Mars Linux package signing key, made $(date -u +%F)
+
+Primary key (certifies only)   $primary   no expiry
+Signing subkey (build machine) $active   until $(expiry "$active")
+Standby signing subkey         $standby   until $(expiry "$standby")
+Ledger key the backups open with $ledger_primary
+  (its decryption subkey $ledger_decrypt, in Slot 1 of Ledger's OpenPGP app, made from the
+  Ledger's 24 words in seed mode)
+
+Files
+  mars-primary-secret.gpg          the primary key with both subkeys, encrypted to the Ledger
+  mars-signing-subkey-secret.gpg   the signing subkey alone, for the build machine, encrypted
+                                   to the Ledger
+  mars-revocation.asc              revokes the primary key; usable by anyone holding it, so keep
+                                   it as safe as the backups. To use it, remove the ':' before
+                                   -----BEGIN and import it.
+  mars-public.asc                  the public key, as published
+  ledger-key.asc                   the Ledger key's public half
+
+Keep this folder on two USB sticks kept in different places. None of it opens without the
+Ledger, or a Ledger restored from the same 24 words.
+
+To use the primary key (a new or longer-lived subkey, a revocation):
+  1. Plug in the Ledger and open its OpenPGP app (Slot 1). On a machine that has never used it:
+     gpg --import ledger-key.asc && gpg --card-status
+     If the app was updated or reinstalled since: tools/ceremony --restore-ledger THIS_FOLDER
+  2. In a folder in RAM: GNUPGHOME=\$folder gpg --import < <(gpg --decrypt mars-primary-secret.gpg)
+EOF
+
+say "4. Drill: restore both backups and sign with them (press on the Ledger for each)"
+echo "a Mars ceremony drill" >"$work/note"
+check_restore() {
+  local backup=$1 signer=$2 home
+  home=$(newhome "restore-$signer")
+  ugpg --batch --decrypt "$result/$backup" 2>/dev/null | GNUPGHOME=$home gpg --batch --quiet --import
+  GNUPGHOME=$home gpg --batch --local-user "$signer!" --detach-sign --output "$home/note.sig" "$work/note"
+  gpgv --keyring "$work/mars.gpg" --status-fd 1 "$home/note.sig" "$work/note" 2>/dev/null |
+    grep -q "^\[GNUPG:\] VALIDSIG $signer .* $primary\$" || fail "$backup did not restore a key that signs as $signer"
+  echo "$home"
+}
+# + when the primary's secret key is there, # when only a stub stands in for it
+primary_secret() { GNUPGHOME=$1 gpg --with-colons --list-secret-keys "$primary" | awk -F: '$1 == "sec" { print $15 }'; }
+home=$(check_restore mars-primary-secret.gpg "$standby")
+[ "$(primary_secret "$home")" = + ] || fail "mars-primary-secret.gpg holds no primary secret key"
+echo "PASS: mars-primary-secret.gpg restores the primary key and the standby subkey signs"
+home=$(check_restore mars-signing-subkey-secret.gpg "$active")
+[ "$(primary_secret "$home")" = '#' ] ||
+  fail "mars-signing-subkey-secret.gpg holds the primary key: it must hold only the subkey"
+echo "PASS: mars-signing-subkey-secret.gpg holds the signing subkey alone, and it signs"
+
+rm -rf "$out.partial"
+cp -r "$result" "$out.partial"
+mv "$out.partial" "$out"
+cp "$work/mars.gpg" "$work/mars-trusted" "$repo/packages/mars-keyring/"
+
+say "Done"
+cat <<EOF
+Mars key $primary
+  $out: copy it to two USB sticks
+  mars.gpg and mars-trusted are in packages/mars-keyring
+The secret keys in RAM are wiped now. Networking can go back on.
+EOF
