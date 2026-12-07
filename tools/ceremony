@@ -49,14 +49,20 @@ scd() {
   grep -q '^OK' <<<"$reply" || fail "the Ledger refused $1: $(grep '^ERR' <<<"$reply")"
 }
 
-# PINs go in on the Ledger's own screen; without this gpg would ask on the computer
+# enable-pinpad-varlen: PINs go in on the Ledger's own screen, not on the computer.
+# disable-ccid: gpg reaches the Ledger through pcscd (tools/ledger-reader); gpg's own reader
+# driver doesn't get as far as its OpenPGP app.
 scdaemon_conf=$user_home/scdaemon.conf
-if ! grep -qx enable-pinpad-varlen "$scdaemon_conf" 2>/dev/null; then
-  ask "Add enable-pinpad-varlen to $scdaemon_conf (the Ledger takes PINs on its own screen)?" ||
-    fail "the Ledger needs enable-pinpad-varlen"
+missing=()
+for option in enable-pinpad-varlen disable-ccid; do
+  grep -qx "$option" "$scdaemon_conf" 2>/dev/null || missing+=("$option")
+done
+if [ ${#missing[@]} -gt 0 ]; then
+  ask "Add ${missing[*]} to $scdaemon_conf, for good (the Ledger needs them; every card then goes through pcscd)?" ||
+    fail "the Ledger needs ${missing[*]} in $scdaemon_conf"
   mkdir -p -m 700 "$user_home"
   [ ! -s "$scdaemon_conf" ] || [ -z "$(tail -c 1 "$scdaemon_conf")" ] || echo >>"$scdaemon_conf"
-  echo enable-pinpad-varlen >>"$scdaemon_conf"
+  printf '%s\n' "${missing[@]}" >>"$scdaemon_conf"
   gpgconf --kill scdaemon
 fi
 
@@ -273,7 +279,7 @@ home=$(check_restore mars-signing-subkey-secret.gpg "$active")
 echo "PASS: mars-signing-subkey-secret.gpg holds the signing subkey alone, and it signs"
 
 rm -rf "$out.partial"
-cp -r "$result" "$out.partial"
+(umask 077; cp -r "$result" "$out.partial")
 mv "$out.partial" "$out"
 cp "$work/mars.gpg" "$work/mars-trusted" "$repo/packages/mars-keyring/"
 
