@@ -1,0 +1,99 @@
+#!/usr/bin/env bash
+# Checks a repository before it is published, more strictly than pacman (which trusts every key
+# in its keyring): each file carries exactly one good signature, made by a subkey that has
+# neither expired nor been revoked, never by the primary key itself, whose primary key
+# mars-trusted lists and mars-revoked doesn't; each package matches the checksum the database
+# gives it. Every signing subkey in mars.gpg that expires within 60 days (the standby one too)
+# is reported.
+#   tools/verify REPO_DIR              the database, the files list and every package listed
+#   tools/verify --package FILE...     single files, each with FILE.sig beside it
+# MARS_KEYRING (default packages/mars-keyring) is the folder holding mars.gpg, mars-trusted and
+# mars-revoked.
+set -euo pipefail
+here=$(dirname "$(realpath "$0")")
+repo=$(dirname "$here")
+. "$here/lib.sh"
+keyring=${MARS_KEYRING:-$repo/packages/mars-keyring}
+warn_before_days=60
+[ $# -gt 0 ] || { echo "usage: tools/verify REPO_DIR | --package FILE..." >&2; exit 2; }
+for file in mars.gpg mars-trusted mars-revoked; do
+  [ -f "$keyring/$file" ] || { echo "verify: no $keyring/$file" >&2; exit 1; }
+done
+
+gnupghome=$(mktemp -d)
+trap 'rm -rf "$gnupghome"' EXIT
+gpg --homedir "$gnupghome" --batch --quiet --import "$keyring/mars.gpg" 2>/dev/null ||
+  { echo "verify: $keyring/mars.gpg can't be read as OpenPGP keys" >&2; exit 1; }
+mapfile -t trusted < <(cut -d: -f1 "$keyring/mars-trusted" | grep . || true)
+mapfile -t revoked < <(grep . "$keyring/mars-revoked" || true)
+# fingerprint and expiry of every signing subkey that is neither revoked nor expired
+signing_subkeys=$(gpg --homedir "$gnupghome" --batch --with-colons --list-keys | awk -F: '
+  $1 == "pub" { subkey = 0 }
+  $1 == "sub" { subkey = ($12 ~ /s/ && $2 != "r" && $2 != "e"); expiry = $7 }
+  $1 == "fpr" && subkey { print $10, expiry; subkey = 0 }')
+
+failures=0
+fail() { echo "verify: $*" >&2; failures=$((failures + 1)); }
+
+check_signature() {
+  local file=$1 status signer primary
+  [ -f "$file.sig" ] || { fail "$file has no signature"; return; }
+  status=$(gpg --homedir "$gnupghome" --batch --status-fd 1 --verify "$file.sig" "$file" 2>/dev/null) || true
+  if [ "$(grep -c '^\[GNUPG:\] NEWSIG' <<<"$status")" != 1 ]; then
+    fail "$file.sig does not hold exactly one signature"
+    return
+  fi
+  if grep -qE '^\[GNUPG:\] (BADSIG|ERRSIG|EXPSIG|EXPKEYSIG|REVKEYSIG) ' <<<"$status" ||
+    ! grep -q '^\[GNUPG:\] GOODSIG ' <<<"$status"; then
+    fail "$file: bad signature, or by an expired, revoked or unknown key"
+    return
+  fi
+  read -r signer primary < <(awk '$2 == "VALIDSIG" { print $3, $NF }' <<<"$status")
+  if printf '%s\n' "${revoked[@]}" | grep -qxF "$primary"; then
+    fail "$file: signed by revoked key $primary"
+  elif ! printf '%s\n' "${trusted[@]}" | grep -qxF "$primary"; then
+    fail "$file: signed by $primary, which mars-trusted does not list"
+  elif [ "$signer" = "$primary" ]; then
+    fail "$file: signed by the primary key itself, which only certifies"
+  fi
+}
+
+finish() {
+  local subkey expiry
+  while read -r subkey expiry; do
+    if [ -n "$expiry" ] && [ "$expiry" -lt $(($(date +%s) + warn_before_days * 86400)) ]; then
+      echo "verify: warning: signing subkey $subkey expires $(date -d "@$expiry" +%F)" >&2
+    fi
+  done <<<"$signing_subkeys"
+  [ "$failures" = 0 ] || { echo "verify: $failures problems" >&2; exit 1; }
+  echo "verify: $1"
+}
+
+if [ "$1" = --package ]; then
+  shift
+  for file in "$@"; do check_signature "$file"; done
+  finish "$# files, all signed by trusted keys"
+  exit
+fi
+
+dir=$(realpath "$1")
+name=$(basename "$dir")
+for db in "$dir/$name.db" "$dir/$name.files"; do
+  if [ -e "$db" ]; then check_signature "$(realpath "$db")"; else fail "no $(basename "$db")"; fi
+done
+[ -e "$dir/$name.db" ] || { echo "verify: $failures problems" >&2; exit 1; }
+
+listed=$(listing "$dir/$name.db")
+count=0
+while read -r file sha256 _; do
+  [ -n "$file" ] || continue
+  count=$((count + 1))
+  if [ ! -f "$dir/$file" ]; then
+    fail "$name.db lists $file, which is missing"
+    continue
+  fi
+  [ "$(sha256 "$dir/$file")" = "$sha256" ] ||
+    fail "$file differs from the checksum $name.db gives it"
+  check_signature "$dir/$file"
+done <<<"$listed"
+finish "$dir: $count packages, all signed by trusted keys"
