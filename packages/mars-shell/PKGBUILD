@@ -1,0 +1,85 @@
+pkgname=mars-shell
+pkgver=2026.12.07
+pkgrel=1
+_commit=a57d2e968212d80bf457a25f8987fbe2004a59bc
+pkgdesc='The Mars Linux desktop shell: its system daemon (mars-core) and interface (mars-ui)'
+arch=(x86_64)
+url='https://github.com/marsian83/dotfiles'
+license=(GPL-3.0-or-later)
+depends=(
+  glib2
+  glibc
+  gstreamer
+  gst-plugins-base-libs
+  jkqtplotter
+  layer-shell-qt
+  libdrm
+  libgcc
+  libglvnd
+  libqalculate
+  libstdc++
+  libxkbcommon
+  mesa
+  qt6-base
+  qt6-declarative
+  qt6-imageformats
+  qt6-multimedia
+  qt6-multimedia-ffmpeg
+  qt6-svg
+  qt6-wayland
+  sqlite
+  wayland
+)
+makedepends=(
+  cargo
+  cmake
+  git
+  ninja
+  qt6-shadertools
+  qt6-tools
+  wayland-protocols
+)
+optdepends=('onnxruntime-cpu: depth maps for wallpapers')
+source=("mars::git+https://github.com/marsian83/dotfiles.git#commit=$_commit")
+sha256sums=('b0be05ed00646257bbf3ed0d53e8d6d24eeccbe444803f8d8edf210d877a6f2d')
+
+_core_programs=(mars-core mars-core-ctl mars-recolour mars-depth mars-cleanup mars-store)
+
+prepare() {
+  cd mars/src/mars-shell/core
+  export RUSTUP_TOOLCHAIN=stable
+  cargo fetch --locked --target "$(rustc --print host-tuple)"
+}
+
+build() {
+  cd mars/src/mars-shell
+  export RUSTUP_TOOLCHAIN=stable
+  export CARGO_TARGET_DIR="$srcdir/core-target"
+  export CARGO_PROFILE_RELEASE_STRIP=false
+  export CARGO_PROFILE_RELEASE_INCREMENTAL=false
+  # line tables name every function and line in a backtrace; full debug info makes the
+  # link-time optimised mars-core link need more memory than a build machine may have
+  RUSTFLAGS=${RUSTFLAGS//-C debuginfo=2/-C debuginfo=line-tables-only}
+  cargo build --frozen --release --manifest-path core/Cargo.toml "${_core_programs[@]/#/--package=}"
+
+  cmake -S ui -B "$srcdir/ui-build" -G Ninja \
+    -DCMAKE_BUILD_TYPE=None \
+    -DCMAKE_INSTALL_PREFIX=/usr \
+    -DMARS_UI_QML_CACHEGEN=on \
+    -DMARS_UI_RIG=off \
+    -Wno-dev
+  cmake --build "$srcdir/ui-build"
+}
+
+package() {
+  local program
+  for program in "${_core_programs[@]}"; do
+    install -Dm755 "$srcdir/core-target/release/$program" "$pkgdir/usr/bin/$program"
+  done
+  install -Dm755 "$srcdir/ui-build/mars-ui" "$pkgdir/usr/bin/mars-ui"
+
+  local calculator=$srcdir/ui-build/Mars/Calculator
+  install -Dm755 -t "$pkgdir/usr/lib/mars/qml/Mars/Calculator" "$calculator/libmars-calculator.so"
+  install -Dm644 -t "$pkgdir/usr/lib/mars/qml/Mars/Calculator" \
+    "$calculator/qmldir" "$calculator/mars-calculator.qmltypes"
+}
