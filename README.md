@@ -1,0 +1,103 @@
+# Mars Linux packages
+
+The build recipes (PKGBUILDs) and release tools for the pacman repositories that Mars Linux
+installs from. Mars itself is developed in [marsian83/dotfiles](https://github.com/marsian83/dotfiles);
+this repository says which commit of it each package is built from, and how.
+
+## Repositories
+
+| Repository | What it holds |
+|---|---|
+| `[mars]` | Released packages. Every Mars Linux machine uses it. |
+| `[mars-testing]` | The next release, before it is promoted to `[mars]`. |
+
+Both are served from this repository's GitHub releases, through the server list in
+`mars-mirrorlist`. A package that reaches `[mars]` is the same file, with the same signature,
+that was tested in `[mars-testing]`: promoting doesn't rebuild or re-sign it, and `[mars]` takes no other
+packages. Earlier versions stay downloadable.
+
+## Packages
+
+| Package | Contents |
+|---|---|
+| `mars-keyring` | The keys that sign these repositories, for `pacman-key` |
+| `mars-mirrorlist` | `/etc/pacman.d/mars-mirrorlist`: where the repositories are served from |
+| `mars-snapshot` | `/etc/pacman.d/mars-snapshot`: the day of Arch Linux that Mars was last tested against |
+| `mars-shell` | The desktop shell: `mars-core` (system daemon) and `mars-ui` (interface) |
+
+## Arch Linux at a fixed day
+
+Mars machines install Arch Linux's own packages from the
+[Arch Linux Archive](https://archive.archlinux.org) as it was on one day, the one
+`mars-snapshot` names, instead of from the live mirrors. Hyprland and the libraries it is built
+with (aquamarine, hyprutils, hyprlang, hyprgraphics) have no stable interface between versions,
+and neither do its plugins, so every Mars package is built and tested against exactly the
+packages a machine will have. A new `mars-snapshot` moves that day forward only after Mars has
+been built and tested on the later one. An update (`pacman -Syu`) never moves a package
+backwards, so a machine can't be sent back to an older day.
+
+## How packages are built and signed
+
+- Each package is built in a clean chroot (devtools' `makechrootpkg`) holding Arch's packages
+  as of the `mars-snapshot` day: `tools/build`.
+- Sources are pinned by commit hash, so a recipe names exactly one version of the code.
+- Packages, the package database and the files database are all signed, and Mars sets pacman
+  to require all three (`SigLevel = Required`). Before a repository is published,
+  `tools/verify` checks it more strictly than pacman does: every signature must come from a
+  `mars-keyring` subkey (never the primary key), and every package must match its checksum.
+- The key is an offline primary key that does nothing but certify. Its signing subkey expires
+  and is the only key on the build machine; a standby signing subkey stays offline for the
+  day the active one has to be replaced (see [SECURITY.md](SECURITY.md)). The primary key has
+  an encrypted offline backup and a revocation certificate.
+- A new or revoked key reaches machines as a new `mars-keyring`, like Arch's own keyring.
+
+Signing key: published here once it exists.
+
+## Using the repository on Arch Linux
+
+Mars Linux sets this up on install. On another Arch Linux system:
+
+```sh
+sudo pacman-key --recv-keys FINGERPRINT
+sudo pacman-key --lsign-key FINGERPRINT
+sudo pacman -U https://github.com/marsian83/mars-packages/releases/download/mars/mars-keyring-VERSION-any.pkg.tar.zst \
+  https://github.com/marsian83/mars-packages/releases/download/mars/mars-mirrorlist-VERSION-any.pkg.tar.zst
+```
+
+then add above `[core]` in `/etc/pacman.conf`:
+
+```ini
+[mars]
+SigLevel = Required
+Include = /etc/pacman.d/mars-mirrorlist
+```
+
+Mars packages are built against Arch as of the `mars-snapshot` day, so on a system that follows
+the live mirrors they may need rebuilding.
+
+## Layout
+
+```
+packages/<name>/     one folder per package: its PKGBUILD and the files it installs
+tools/build          build packages in a clean chroot of the pinned Arch day
+tools/add            sign packages (or keep their signatures) and add them to a repository folder
+tools/verify         check every signature in a repository folder against mars-keyring
+tools/upload         publish a repository folder as its GitHub release
+tools/ceremony       make the signing key (once, by its holder, with a Ledger)
+tools/ledger-reader  let gpg reach a Ledger's OpenPGP app through pcscd
+```
+
+## Releasing
+
+```sh
+tools/build mars-shell
+tools/add ~/repo/mars-testing out/mars-shell-2026.12.07-1-x86_64.pkg.tar.zst
+tools/upload ~/repo/mars-testing
+# once tested: the same file and signature, promoted
+tools/add ~/repo/mars ~/repo/mars-testing/mars-shell-2026.12.07-1-x86_64.pkg.tar.zst
+tools/upload ~/repo/mars
+```
+
+## License
+
+GPL-3.0-or-later, see [LICENSE](LICENSE). Each package states its own license in its PKGBUILD.
