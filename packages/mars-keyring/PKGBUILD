@@ -7,7 +7,9 @@ url='https://github.com/marsian83/mars-packages'
 license=(GPL-3.0-or-later)
 install=$pkgname.install
 source=(mars.gpg mars-trusted mars-revoked)
-sha256sums=(SKIP SKIP SKIP)
+sha256sums=('21e1f8b3440b791e21354b4019d65651124e1f27fb38d6e41e68ef20227c4562'
+            'f5ec7c11908d0348bda109f50130eae4f2e8a5ef9f18197f22008e0fd499eb24'
+            'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855')
 
 package() {
   install -Dm644 -t "$pkgdir/usr/share/pacman/keyrings" mars.gpg mars-trusted mars-revoked

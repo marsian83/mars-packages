@@ -51,15 +51,18 @@ backwards, so a machine can't be sent back to an older day.
   an encrypted offline backup and a revocation certificate.
 - A new or revoked key reaches machines as a new `mars-keyring`, like Arch's own keyring.
 
-Signing key: published here once it exists.
+Signing key (the primary, which certifies the signing subkeys):
+`82A0 9AC0 259A 616A C1F9  4A48 C313 1838 D5E7 CCAE`, in
+[packages/mars-keyring/mars.gpg](packages/mars-keyring/mars.gpg).
 
 ## Using the repository on Arch Linux
 
 Mars Linux sets this up on install. On another Arch Linux system:
 
 ```sh
-sudo pacman-key --recv-keys FINGERPRINT
-sudo pacman-key --lsign-key FINGERPRINT
+curl -fLO https://raw.githubusercontent.com/marsian83/mars-packages/main/packages/mars-keyring/mars.gpg
+sudo pacman-key --add mars.gpg
+sudo pacman-key --lsign-key 82A09AC0259A616AC1F94A48C3131838D5E7CCAE
 sudo pacman -U https://github.com/marsian83/mars-packages/releases/download/mars/mars-keyring-VERSION-any.pkg.tar.zst \
   https://github.com/marsian83/mars-packages/releases/download/mars/mars-mirrorlist-VERSION-any.pkg.tar.zst
 ```
