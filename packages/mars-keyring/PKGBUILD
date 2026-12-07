@@ -1,0 +1,14 @@
+pkgname=mars-keyring
+pkgver=20261207
+pkgrel=1
+pkgdesc='OpenPGP keys that sign Mars Linux packages'
+arch=(any)
+url='https://github.com/marsian83/mars-packages'
+license=(GPL-3.0-or-later)
+install=$pkgname.install
+source=(mars.gpg mars-trusted mars-revoked)
+sha256sums=(SKIP SKIP SKIP)
+
+package() {
+  install -Dm644 -t "$pkgdir/usr/share/pacman/keyrings" mars.gpg mars-trusted mars-revoked
+}

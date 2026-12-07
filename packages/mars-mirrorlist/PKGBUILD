@@ -1,0 +1,14 @@
+pkgname=mars-mirrorlist
+pkgver=20261207
+pkgrel=1
+pkgdesc='Where pacman downloads Mars Linux packages from'
+arch=(any)
+url='https://github.com/marsian83/mars-packages'
+license=(GPL-3.0-or-later)
+backup=(etc/pacman.d/mars-mirrorlist)
+source=(mars-mirrorlist)
+sha256sums=('0a123a1d427dc5f7171eebe3fb9f9ba08fa4a6c709f7bd72a7b767b37e6ece26')
+
+package() {
+  install -Dm644 mars-mirrorlist "$pkgdir/etc/pacman.d/mars-mirrorlist"
+}

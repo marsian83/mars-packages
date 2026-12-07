@@ -1,0 +1,21 @@
+pkgname=mars-snapshot
+pkgver=20261207
+pkgrel=1
+pkgdesc='The day of Arch Linux that Mars Linux was last tested against'
+arch=(any)
+url='https://github.com/marsian83/mars-packages'
+license=(GPL-3.0-or-later)
+
+package() {
+  local day=${pkgver:0:4}/${pkgver:4:2}/${pkgver:6:2}
+  install -d "$pkgdir/etc/pacman.d"
+  cat >"$pkgdir/etc/pacman.d/mars-snapshot" <<EOF
+##
+## Arch Linux as it was on ${day//\//-}, the day Mars Linux was last tested against.
+## Every Arch repository reads from this one day, so packages always come from the same
+## moment. A new mars-snapshot moves it forward once Mars has been tested on a later day.
+##
+
+Server = https://archive.archlinux.org/repos/$day/\$repo/os/\$arch
+EOF
+}

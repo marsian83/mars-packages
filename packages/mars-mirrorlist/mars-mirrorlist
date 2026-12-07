@@ -1,0 +1,7 @@
+##
+## Mars Linux repository mirrorlist
+##
+## $repo is the repository's name: mars, or mars-testing.
+##
+
+Server = https://github.com/marsian83/mars-packages/releases/download/$repo
