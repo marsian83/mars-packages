@@ -1,0 +1,162 @@
+#!/usr/bin/env bash
+# Publishes a repository folder as the GitHub release of the same name, which is where
+# mars-mirrorlist points pacman (releases/download/$repo). The folder is checked first.
+# Packages the database lists that aren't published yet go up first; a published package that
+# differs from the local file stops the run (a package file is never replaced). Then the
+# signatures, the files list and the database that changed (a signature after tools/add
+# --resign) are uploaded under temporary names, checked, and renamed into place, the database
+# last and right after its signature. While a file is swapped, a client may find it missing or
+# find a new signature beside the old database; pacman refuses both, so it fails closed, and
+# `pacman -Sy` works again a moment later. Every file is checked against GitHub's checksum once
+# it has arrived.
+#   tools/upload REPO_DIR          with gh signed in to an account that may publish releases
+# The release must not be immutable (a repository setting): files are replaced in it. Publish
+# each repository from one place only: the lock below guards the folder, not the release, and
+# runs from two places would undo each other's swaps.
+set -euo pipefail
+here=$(dirname "$(realpath "$0")")
+. "$here/lib.sh"
+github=${MARS_PACKAGES_GITHUB:-marsian83/mars-packages}
+dir=$(realpath "${1:?usage: tools/upload REPO_DIR}")
+name=$(basename "$dir")
+case $name in mars | mars-testing) ;; *) echo "upload: $name is not a Mars repository" >&2; exit 1 ;; esac
+exec 9>"$dir/.lock"
+flock 9
+[ ! -e "$dir/.pending" ] && [ ! -e "$dir/.staging" ] ||
+  { echo "upload: a tools/add run on $dir didn't finish; run tools/add $dir first" >&2; exit 1; }
+
+"$here/verify" "$dir"
+
+if ! gh release view "$name" --repo "$github" >/dev/null 2>&1; then
+  gh release create "$name" --repo "$github" --title "[$name] repository" --latest=false \
+    --notes "The files of the [$name] pacman repository. To use it, see https://github.com/$github#readme"
+fi
+release=$(gh api "repos/$github/releases/tags/$name" --jq .id)
+max_assets=1000
+declare -A asset_id asset_digest
+read_assets() {
+  asset_id=() asset_digest=()
+  local id state digest asset listing
+  listing=$(gh api --paginate "repos/$github/releases/$release/assets?per_page=100" \
+    --jq '.[] | "\(.id) \(.state) \(.digest // "-") \(.name)"') ||
+    { echo "upload: could not list the files of release $name" >&2; exit 1; }
+  while read -r id state digest asset; do
+    [ -n "$id" ] || continue
+    if [ "$state" != uploaded ]; then
+      gh api -X DELETE "repos/$github/releases/assets/$id"
+      continue
+    fi
+    asset_id[$asset]=$id
+    asset_digest[$asset]=${digest#sha256:}
+  done <<<"$listing"
+}
+# GitHub may list a file before it has computed its checksum: ask again for a while
+# (runs in this shell, not in $(...): it refreshes the listing)
+wait_for_digest() {
+  local attempt
+  for attempt in 1 2 3 4 5 6; do
+    [ "${asset_digest[$1]:-}" = - ] || return 0
+    sleep "$attempt"
+    read_assets
+  done
+  echo "upload: GitHub gives no checksum for $1; run again later" >&2
+  exit 1
+}
+# uploads, then checks each file against the checksum GitHub computed; a file that arrived
+# different is deleted and the run stops
+upload() {
+  [ $# -gt 0 ] || return 0
+  local path asset
+  gh release upload "$name" --repo "$github" "$@"
+  read_assets
+  for path in "$@"; do
+    asset=$(basename "$path")
+    wait_for_digest "$asset"
+    if [ "${asset_digest[$asset]:-}" != "$(sha256 "$path")" ]; then
+      [ -z "${asset_id[$asset]:-}" ] || delete_asset "$asset"
+      echo "upload: $asset did not arrive intact; run again" >&2
+      exit 1
+    fi
+  done
+}
+delete_asset() { gh api -X DELETE "repos/$github/releases/assets/${asset_id[$1]}"; }
+rename_asset() {
+  local attempt
+  for attempt in 1 2 3 4 5; do
+    gh api -X PATCH "repos/$github/releases/assets/${asset_id[$1]}" -f name="$2" >/dev/null && return
+    sleep "$attempt"
+  done
+  echo "upload: could not rename $1 to $2; run again" >&2
+  exit 1
+}
+
+read_assets
+
+# Plan first: what goes up under its own name, and what is swapped in through NAME.new
+outgoing=$(mktemp -d)
+trap 'rm -rf "$outgoing"' EXIT
+packages=() databases=() swaps=()
+declare -A swapping=()
+# publish PATH ASSET LIST: an asset not published yet goes on LIST; a published one that differs
+# is swapped in, or stops the run when it is a package (a package file is never replaced)
+publish() {
+  local path=$1 asset=$2
+  local -n list=$3
+  if [ -z "${asset_id[$asset]:-}" ]; then
+    list+=("$path")
+    return
+  fi
+  wait_for_digest "$asset"
+  [ "${asset_digest[$asset]}" != "$(sha256 "$path")" ] || return 0
+  case $asset in
+    *.sig | "$name.db" | "$name.files") ;;
+    *) echo "upload: the published $asset differs from $path" >&2; exit 1 ;;
+  esac
+  cp "$path" "$outgoing/$asset.new"
+  swaps+=("$asset.new")
+  swapping[$asset.new]=1
+}
+listed=$(listing "$dir/$name.db")
+while read -r file _; do
+  [ -n "$file" ] || continue
+  publish "$dir/$file" "$file" packages
+  publish "$dir/$file.sig" "$file.sig" packages
+done <<<"$listed"
+for database in files db; do
+  for suffix in .sig ""; do
+    cp "$dir/$name.$database.tar.zst$suffix" "$outgoing/$name.$database$suffix"
+    publish "$outgoing/$name.$database$suffix" "$name.$database$suffix" databases
+  done
+done
+
+# a NAME.new left by an earlier run is kept when it is exactly what goes up now
+for asset in "${!asset_id[@]}"; do
+  [[ $asset == *.new ]] || continue
+  if [ -n "${swapping[$asset]:-}" ]; then
+    wait_for_digest "$asset"
+    [ "${asset_digest[$asset]}" != "$(sha256 "$outgoing/$asset")" ] || continue
+  fi
+  delete_asset "$asset"
+  unset "asset_id[$asset]"
+done
+new_swaps=()
+for new in "${swaps[@]}"; do
+  [ -n "${asset_id[$new]:-}" ] || new_swaps+=("$outgoing/$new")
+done
+[ $((${#asset_id[@]} + ${#packages[@]} + ${#databases[@]} + ${#new_swaps[@]})) -le $max_assets ] ||
+  { echo "upload: release $name would pass GitHub's $max_assets files: remove old versions first" >&2; exit 1; }
+
+upload "${packages[@]}"
+# a first upload: no database is live yet, so it goes straight to its name, signatures first
+for path in "${databases[@]}"; do [[ $path != *.sig ]] || upload "$path"; done
+for path in "${databases[@]}"; do [[ $path == *.sig ]] || upload "$path"; done
+if [ ${#swaps[@]} -gt 0 ]; then
+  # every new file is checked (by upload) before any live one is deleted
+  upload "${new_swaps[@]}"
+  for new in "${swaps[@]}"; do
+    asset=${new%.new}
+    [ -z "${asset_id[$asset]:-}" ] || delete_asset "$asset"
+    rename_asset "$new" "$asset"
+  done
+fi
+echo "upload: $name published to https://github.com/$github/releases/tag/$name"
