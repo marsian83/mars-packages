@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Builds packages in a clean chroot of Arch Linux as it was on the day mars-snapshot names, so
+# a package is built against the same Arch that machines running it have.
+#   tools/build PACKAGE...        on Arch, with devtools, as a user who may sudo
+# The chroot and the downloaded sources stay in MARS_PACKAGES_STATE (default
+# ~/.local/state/mars-packages); the packages land in MARS_PACKAGES_OUT (default out/ in this repository).
+set -euo pipefail
+repo=$(dirname "$(dirname "$(realpath "$0")")")
+state=$(realpath -m "${MARS_PACKAGES_STATE:-${XDG_STATE_HOME:-$HOME/.local/state}/mars-packages}")
+out=$(realpath -m "${MARS_PACKAGES_OUT:-$repo/out}")
+chroot=$state/chroot
+[ $# -gt 0 ] || { echo "usage: tools/build PACKAGE..." >&2; exit 2; }
+
+day=$(sed -n 's/^pkgver=\([0-9]\{4\}\)\([0-9]\{2\}\)\([0-9]\{2\}\)$/\1\/\2\/\3/p' "$repo/packages/mars-snapshot/PKGBUILD")
+[ -n "$day" ] || { echo "build: no YYYYMMDD pkgver in mars-snapshot" >&2; exit 1; }
+
+pacman_conf=$state/pacman.conf
+mkdir -p "$state" "$state/sources" "$out"
+{
+  printf '[options]\nArchitecture = x86_64\nSigLevel = Required DatabaseOptional\nLocalFileSigLevel = Optional\n'
+  for arch_repo in core extra; do
+    printf '\n[%s]\nServer = https://archive.archlinux.org/repos/%s/$repo/os/$arch\n' "$arch_repo" "$day"
+  done
+} >"$pacman_conf.new"
+mv "$pacman_conf.new" "$pacman_conf"
+
+# a chroot is made for one day: a new day starts a new one rather than upgrading the old
+if [ "$(cat "$chroot/day" 2>/dev/null)" != "$day" ]; then
+  # on btrfs, devtools makes each chroot copy a subvolume, which rm can't remove
+  for copy in "$chroot"/*/; do
+    if sudo btrfs subvolume show "$copy" >/dev/null 2>&1; then
+      sudo btrfs subvolume delete --recursive "$copy" >/dev/null
+    fi
+  done
+  [ ! -e "$chroot" ] || sudo rm -rf --one-file-system "$chroot"
+  mkdir -p "$chroot"
+  sudo mkarchroot -C "$pacman_conf" -M /usr/share/devtools/makepkg.conf.d/x86_64.conf "$chroot/root" base-devel
+  echo "$day" >"$chroot/day"
+fi
+
+for package in "$@"; do
+  [ -f "$repo/packages/$package/PKGBUILD" ] || { echo "build: no package $package" >&2; exit 1; }
+  (cd "$repo/packages/$package" &&
+    PKGDEST=$out SRCDEST=$state/sources LOGDEST=$state makechrootpkg -c -r "$chroot")
+done
