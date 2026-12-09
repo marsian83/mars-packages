@@ -24,6 +24,7 @@ packages. Earlier versions stay downloadable.
 | `mars-mirrorlist` | `/etc/pacman.d/mars-mirrorlist`: where the repositories are served from |
 | `mars-snapshot` | `/etc/pacman.d/mars-snapshot`: the day of Arch Linux that Mars was last tested against |
 | `mars-shell` | The desktop shell: `mars-core` (system daemon) and `mars-ui` (interface) |
+| `mars-undo` | Undo the last update: a btrfs snapshot before each update; a boot that fails three times goes back to it |
 
 ## Arch Linux at a fixed day
 

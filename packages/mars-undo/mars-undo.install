@@ -1,0 +1,3 @@
+pre_remove() {
+  /usr/lib/mars-undo/mars-undo uninstall
+}

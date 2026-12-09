@@ -1,3 +1,6 @@
 /out/
 *.pkg.tar.*
 *.plan.md
+/packages/*/src/
+/packages/*/pkg/
+/packages/*/mars/
