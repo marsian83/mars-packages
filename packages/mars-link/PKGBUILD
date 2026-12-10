@@ -30,6 +30,9 @@ depends=(
   wireplumber
   xdg-desktop-portal-hyprland
 )
+# Rust links with lld, which reads no GCC LTO objects (bundled C such as SQLite): Cargo.toml
+# turns on its own LTO
+options=(!lto)
 makedepends=(cargo git)
 source=("mars::git+$url.git#commit=$_commit")
 sha256sums=("$_sum")
