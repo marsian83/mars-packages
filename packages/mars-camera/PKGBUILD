@@ -23,18 +23,23 @@ depends=(
   v4l2loopback-dkms
 )
 install=mars-camera.install
-makedepends=(git)
+makedepends=(git onnxruntime-cpu)
 optdepends=(
   'mars-camera-intel: the built-in camera of Intel Lunar Lake laptops (IPU7)'
   'onnxruntime-cpu: Auto framing'
 )
 # the Makefile strips what it links
 options=(!debug)
-source=("mars::git+$url.git#commit=$_commit")
-sha256sums=("$_sum")
+# Auto framing's face finder, the file and sha256 src/mars-camera/face-model pins
+_face=48b10fa505aeb51fbd127fc60a5c660040e823b7
+source=("mars::git+$url.git#commit=$_commit"
+        "face-finder-$_face.onnx::https://media.githubusercontent.com/media/opencv/opencv_zoo/$_face/models/face_detection_yunet/face_detection_yunet_2023mar.onnx")
+sha256sums=("$_sum"
+            '8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4')
 
 build() {
   make -C mars/src/mars-camera
+  install -m644 "face-finder-$_face.onnx" mars/src/mars-camera/build/face-finder.onnx
 }
 
 package() {
