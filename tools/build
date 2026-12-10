@@ -44,14 +44,18 @@ mkdir -p "$state" "$state/sources" "$out"
 } >"$pacman_conf.new"
 mv "$pacman_conf.new" "$pacman_conf"
 
+# on btrfs, devtools makes each chroot copy a subvolume, which rm can't remove
+drop_copy() {
+  if sudo btrfs subvolume show "$1" >/dev/null 2>&1; then
+    sudo btrfs subvolume delete --recursive "$1" >/dev/null
+  else
+    sudo rm -rf --one-file-system "$1"
+  fi
+}
+
 # a chroot is made for one day: a new day starts a new one rather than upgrading the old
 if [ "$(cat "$chroot/day" 2>/dev/null)" != "$day" ]; then
-  # on btrfs, devtools makes each chroot copy a subvolume, which rm can't remove
-  for copy in "$chroot"/*/; do
-    if sudo btrfs subvolume show "$copy" >/dev/null 2>&1; then
-      sudo btrfs subvolume delete --recursive "$copy" >/dev/null
-    fi
-  done
+  for copy in "$chroot"/*/; do drop_copy "$copy"; done
   [ ! -e "$chroot" ] || sudo rm -rf --one-file-system "$chroot"
   mkdir -p "$chroot"
   sudo mkarchroot -C "$pacman_conf" -M /usr/share/devtools/makepkg.conf.d/x86_64.conf "$chroot/root" base-devel
@@ -120,6 +124,9 @@ for package in "${build_order[@]}"; do
     installs+=(-I "$found")
   done
 
+  # a Mars package installed in the working copy (mars-system's install script rewrites
+  # pacman.conf) would be in the next build's copy too, so every build starts from root
+  for copy in "$chroot"/*/; do [ "$copy" = "$chroot/root/" ] || drop_copy "$copy"; done
   (cd "$dir" &&
     PKGDEST=$out SRCDEST=$state/sources LOGDEST=$state makechrootpkg -c -r "$chroot" "${installs[@]}")
 done
