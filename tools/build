@@ -127,6 +127,13 @@ for package in "${build_order[@]}"; do
   # a Mars package installed in the working copy (mars-system's install script rewrites
   # pacman.conf) would be in the next build's copy too, so every build starts from root
   for copy in "$chroot"/*/; do [ "$copy" = "$chroot/root/" ] || drop_copy "$copy"; done
+  # mars-system's install script points the copy's pacman.conf at /etc/pacman.d/mars-mirrorlist
+  # and mars-snapshot, and devtools reads that pacman.conf on this machine: the files must be here
+  for file in mars-mirrorlist mars-snapshot; do
+    [ ! -e "/etc/pacman.d/$file" ] || continue
+    built=$(ls -t "$out/$file"-*-any.pkg.tar.zst 2>/dev/null | head -1)
+    [ -z "$built" ] || sudo bsdtar -xf "$built" -C / "etc/pacman.d/$file"
+  done
   (cd "$dir" &&
     PKGDEST=$out SRCDEST=$state/sources LOGDEST=$state makechrootpkg -c -r "$chroot" "${installs[@]}")
 done
