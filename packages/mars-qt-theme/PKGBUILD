@@ -1,0 +1,25 @@
+# Stamped by tools/stamp from packages/mars-version.sh
+pkgname=mars-qt-theme
+pkgver=2026.12.11.3
+pkgrel=1
+_commit=e6057afb79746337a43ba950c712c1e2b3b54a61
+_sum=4c59252fee486067ea830a75878fcb7076fc4121be8cc89777d307317eeb0711
+# the plugin is built on Qt's private headers (GuiPrivate): it loads only on the Qt it was built
+# with, and hands Qt's own portal theme over untouched on any other
+_qt=6.12.1
+pkgdesc="Mars Linux's Qt 6 platform theme: Qt apps take the theme's colours and fonts"
+arch=(x86_64)
+url='https://github.com/marsian83/mars'
+license=(GPL-3.0-or-later)
+depends=("qt6-base=$_qt" glibc)
+makedepends=(git cmake ninja)
+source=("mars::git+$url.git#commit=$_commit")
+sha256sums=("$_sum")
+
+build() {
+  XDG_CACHE_HOME="$srcdir/cache" make -C mars/src/mars-qt-theme
+}
+
+package() {
+  XDG_CACHE_HOME="$srcdir/cache" make -C mars/src/mars-qt-theme install PREFIX=/usr DESTDIR="$pkgdir"
+}
