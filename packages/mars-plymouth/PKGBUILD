@@ -1,0 +1,22 @@
+# Stamped by tools/stamp from packages/mars-version.sh
+pkgname=mars-plymouth
+pkgver=2026.12.11.4
+pkgrel=1
+_commit=6420f866836156de2c30f151e0de6be50e3ea4a6
+_sum=622d4c6dce7c1c82160d20f1c482448fa63826a7abdd6f33543c8b516cd2524d
+pkgdesc="Mars Linux's boot splash: the Plymouth theme and the disk passphrase prompt"
+arch=(any)
+url='https://github.com/marsian83/mars'
+license=(GPL-3.0-or-later)
+# mars-system holds the settings file the install script copies
+depends=(plymouth mars-system)
+makedepends=(git)
+install=mars-plymouth.install
+# The install script lives in the Mars source; tools/build copies it from _commit next to this file
+_install_from=pkg/mars-plymouth.install
+source=("mars::git+$url.git#commit=$_commit")
+sha256sums=("$_sum")
+
+package() {
+  make -C mars/src/mars-plymouth install DESTDIR="$pkgdir"
+}

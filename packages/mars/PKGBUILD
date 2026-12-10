@@ -17,6 +17,7 @@ depends=(
   "mars-mount=$pkgver"
   "mars-nightlight=$pkgver"
   "mars-qt-theme=$pkgver"
+  "mars-plymouth=$pkgver"
   "mars-shell=$pkgver"
   "mars-shell-send=$pkgver"
   "mars-system=$pkgver"
