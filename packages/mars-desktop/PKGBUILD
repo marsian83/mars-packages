@@ -15,12 +15,15 @@ depends=(
   "mars-shell=$pkgver"
   "mars-shell-send=$pkgver"
   bash
+  ghostty
+  gnome-keyring
   hypridle
   hyprland
   jq
   python
   systemd
   uwsm
+  xdg-user-dirs
   xdg-desktop-portal-hyprland
 )
 makedepends=(git)
