@@ -1,7 +1,7 @@
 # Mars Linux packages
 
 The build recipes (PKGBUILDs) and release tools for the pacman repositories that Mars Linux
-installs from. Mars itself is developed in [marsian83/dotfiles](https://github.com/marsian83/dotfiles);
+installs from. Mars itself is developed in [marsian83/mars](https://github.com/marsian83/mars);
 this repository says which commit of it each package is built from, and how.
 
 ## Repositories
@@ -20,11 +20,32 @@ packages. Earlier versions stay downloadable.
 
 | Package | Contents |
 |---|---|
+| `mars` | All of Mars: every package below that isn't optional, and the Arch packages Mars uses |
 | `mars-keyring` | The keys that sign these repositories, for `pacman-key` |
 | `mars-mirrorlist` | `/etc/pacman.d/mars-mirrorlist`: where the repositories are served from |
 | `mars-snapshot` | `/etc/pacman.d/mars-snapshot`: the day of Arch Linux that Mars was last tested against |
 | `mars-shell` | The desktop shell: `mars-core` (system daemon) and `mars-ui` (interface) |
+| `mars-desktop` | The desktop's files: Hyprland settings, theme, scripts, user units, desktop entries, defaults |
+| `mars-system` | The system side: root helpers, system units, polkit, udev, tmpfiles, sysusers, pacman hooks |
+| `mars-hypr-plugins` | The Hyprland plugins, and `mars-caret`; built for exactly one Hyprland |
+| `mars-nightlight` | The night light |
+| `mars-gio-launch` | Launches GLib apps through `mars-core` |
+| `mars-mount` | Mounts drives and network shares for the file explorer |
+| `mars-shell-send` | The quick way for keys and scripts to talk to the running shell |
 | `mars-undo` | Undo the last update: a btrfs snapshot before each update; a boot that fails three times goes back to it |
+| `mars-inbox` | Optional: the Inbox (WhatsApp, Telegram, Slack, Gmail) |
+| `mars-link` | Optional: phones and tablets (files, clipboard, sound, camera, a second screen) |
+| `mars-camera` | Optional: the camera daemon |
+| `mars-camera-intel` | Optional: Intel's camera stack for Lunar Lake (IPU7), as Intel publishes its libraries |
+| `mars-dictate` | Optional: hold-to-talk dictation (its models are fetched per account when turned on) |
+| `otf-geist`, `zen-browser-bin`, `fetch-git` | From the AUR (`geist-font`, `zen-browser-bin`, `fetch-git`), rebuilt here with their sources pinned |
+
+Every package built from the Mars source is built from the same commit and has the same version,
+and each depends on exactly that version of the Mars packages it works with, so pacman moves
+them together. That commit and version, and the Arch versions Mars is pinned to (Qt for the
+shell, Hyprland and its libraries for the plugins), are in one file,
+[packages/mars-version.sh](packages/mars-version.sh): `tools/bump` changes it and `tools/stamp`
+copies it into the PKGBUILDs.
 
 ## Arch Linux at a fixed day
 
@@ -83,6 +104,9 @@ the live mirrors they may need rebuilding.
 
 ```
 packages/<name>/     one folder per package: its PKGBUILD and the files it installs
+packages/mars-version.sh  the Mars commit, version and pins every Mars package is built with
+tools/bump           point mars-version.sh at a new commit and version, and read the pins
+tools/stamp          copy mars-version.sh into the PKGBUILDs (--check: only say if they differ)
 tools/build          build packages in a clean chroot of the pinned Arch day
 tools/add            sign packages (or keep their signatures) and add them to a repository folder
 tools/verify         check every signature in a repository folder against mars-keyring
@@ -94,7 +118,8 @@ tools/ledger-reader  let gpg reach a Ledger's OpenPGP app through pcscd
 ## Releasing
 
 ```sh
-tools/build mars-shell
+tools/bump COMMIT          # the Mars commit to release; the pins from the mars-snapshot day
+tools/build all            # every package, in dependency order
 tools/add ~/repo/mars-testing out/mars-shell-2026.12.07-1-x86_64.pkg.tar.zst
 tools/upload ~/repo/mars-testing
 # once tested: the same file and signature, promoted
