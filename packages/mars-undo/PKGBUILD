@@ -1,7 +1,9 @@
+# Stamped by tools/stamp from packages/mars-version.sh
 pkgname=mars-undo
-pkgver=2026.12.09
+pkgver=2026.12.10
 pkgrel=1
-_commit=36fd44d2a0cb3c36cd1d5a4b013bbf69e019da8e
+_commit=28fd18134c1f5be709b0dc87c6651d01fb5639c8
+_sum=0d3efa87309ca9ddedc21020016b488642344c056a2387b2a6313f957e99e7c5
 pkgdesc='Undo the last update: a btrfs snapshot before each update, and the boot after three failed tries goes back to it'
 arch=(any)
 url='https://github.com/marsian83/mars'
@@ -30,8 +32,8 @@ optdepends=(
 )
 backup=(etc/mars-undo/watch)
 install=mars-undo.install
-source=("mars::git+https://github.com/marsian83/mars.git#commit=$_commit")
-sha256sums=('e5a216c058417b69589c7cd7ba03ea972c66e2722b54c74b74a6d870c1852a38')
+source=("mars::git+$url.git#commit=$_commit")
+sha256sums=("$_sum")
 
 package() {
   make -C mars/src/mars-undo DESTDIR="$pkgdir" install
