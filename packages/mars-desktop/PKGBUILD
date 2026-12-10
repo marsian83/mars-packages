@@ -25,6 +25,9 @@ depends=(
 )
 makedepends=(git)
 backup=(etc/xdg/xdg-desktop-portal/hyprland-portals.conf)
+install=mars-desktop.install
+# The install script lives in the Mars source; tools/build copies it from _commit next to this file
+_install_from=pkg/mars-desktop.install
 source=("mars::git+$url.git#commit=$_commit")
 sha256sums=("$_sum")
 

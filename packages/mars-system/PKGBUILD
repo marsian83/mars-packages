@@ -8,7 +8,7 @@ pkgdesc="Mars Linux's system side: root helpers, system units, polkit, udev, tmp
 arch=(x86_64)
 url='https://github.com/marsian83/mars'
 license=(GPL-3.0-or-later)
-depends=(bash polkit python sudo systemd)
+depends=(bash mars-keyring mars-mirrorlist mars-snapshot polkit python sudo systemd)
 makedepends=(git)
 install=mars-system.install
 # The install script lives in the Mars source; tools/build copies it from _commit next to this file
