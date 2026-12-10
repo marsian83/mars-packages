@@ -1,9 +1,9 @@
 # Stamped by tools/stamp from packages/mars-version.sh
 pkgname=mars-shell
-pkgver=2026.12.10.1
+pkgver=2026.12.10.2
 pkgrel=1
-_commit=494851277b3c87ef3195821e928dd30bebc9c105
-_sum=d1e83e083d961ae22d161bd4bf957cc4e17909bd6aa0ae994f039c6eabc756bc
+_commit=df0045ff786e38eefb9587df86a215efeb085a10
+_sum=99b017ca64f56f88c5481f9c4528afdcca86158a7d2b75c23f396718446f6dee
 # mars-ui uses Qt's private API (GuiPrivate, QuickPrivate, WaylandClientPrivate), which changes
 # with every Qt release: it runs only on the Qt it was built with
 _qt=6.12.1
