@@ -1,9 +1,9 @@
 # Stamped by tools/stamp from packages/mars-version.sh
 pkgname=mars-gio-launch
-pkgver=2026.12.11.2
+pkgver=2026.12.11.3
 pkgrel=1
-_commit=3ff43bb7cfdc1ad4d64f35484961563a8f885d8e
-_sum=035e47f3412bfab5f95e78fe639ac70e6969118894f5a9d208edbe213e4acada
+_commit=e6057afb79746337a43ba950c712c1e2b3b54a61
+_sum=4c59252fee486067ea830a75878fcb7076fc4121be8cc89777d307317eeb0711
 pkgdesc='Launches GLib apps for Mars Linux through mars-core, so each runs in its own scope'
 arch=(x86_64)
 url='https://github.com/marsian83/mars'
