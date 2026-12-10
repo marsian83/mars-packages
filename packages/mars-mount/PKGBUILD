@@ -1,9 +1,9 @@
 # Stamped by tools/stamp from packages/mars-version.sh
 pkgname=mars-mount
-pkgver=2026.12.10
+pkgver=2026.12.10.1
 pkgrel=1
-_commit=28fd18134c1f5be709b0dc87c6651d01fb5639c8
-_sum=0d3efa87309ca9ddedc21020016b488642344c056a2387b2a6313f957e99e7c5
+_commit=494851277b3c87ef3195821e928dd30bebc9c105
+_sum=d1e83e083d961ae22d161bd4bf957cc4e17909bd6aa0ae994f039c6eabc756bc
 pkgdesc='Mounts drives and network shares for the Mars Linux file explorer through GIO'
 arch=(x86_64)
 url='https://github.com/marsian83/mars'
