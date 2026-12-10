@@ -1,0 +1,68 @@
+# Stamped by tools/stamp from packages/mars-version.sh
+pkgname=mars-hypr-plugins
+pkgver=2026.12.10
+pkgrel=1
+_commit=28fd18134c1f5be709b0dc87c6651d01fb5639c8
+_sum=0d3efa87309ca9ddedc21020016b488642344c056a2387b2a6313f957e99e7c5
+# Hyprland and its libraries have no stable interface between versions: the plugins load only
+# into the Hyprland they were built against, so they depend on exactly it. A mars-snapshot that
+# moves any of these ships rebuilt plugins in the same release (tools/build refuses a mismatch).
+_hyprland=0.57.2-3
+_aquamarine=0.16.0-1
+_hyprutils=0.14.4-1
+_hyprlang=0.6.8-5
+_hyprgraphics=0.8.0-1
+_hyprcursor=0.1.14-1
+pkgdesc="Mars Linux's Hyprland plugins (gestures, glass, window motion, the caret, ...) and mars-caret"
+arch=(x86_64)
+url='https://github.com/marsian83/mars'
+license=(GPL-3.0-or-later)
+depends=(
+  "mars-shell=$pkgver"
+  "hyprland=$_hyprland"
+  "aquamarine=$_aquamarine"
+  "hyprutils=$_hyprutils"
+  "hyprlang=$_hyprlang"
+  "hyprgraphics=$_hyprgraphics"
+  "hyprcursor=$_hyprcursor"
+  cairo
+  glibc
+  libdrm
+  libgcc
+  libinput
+  librsvg
+  libstdc++
+  libxcursor
+  libxkbcommon
+  pango
+  pixman
+  systemd-libs
+  wayland
+)
+makedepends=(git python wayland)
+# Hyprland's globals resolve to the compositor's own only with default visibility and no LTO
+# (each plugin's Makefile); the Makefiles strip what they link
+options=(!lto !debug)
+source=("mars::git+$url.git#commit=$_commit")
+sha256sums=("$_sum")
+
+_plugins() {
+  local makefile
+  for makefile in "$srcdir"/mars/src/hypr/plugins/mars-*/Makefile; do
+    echo "${makefile%/Makefile}"
+  done
+}
+
+build() {
+  local plugin
+  for plugin in $(_plugins); do
+    make -C "$plugin"
+  done
+}
+
+package() {
+  local plugin
+  for plugin in $(_plugins); do
+    make -C "$plugin" install PREFIX=/usr DESTDIR="$pkgdir"
+  done
+}
