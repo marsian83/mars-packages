@@ -59,9 +59,9 @@ if [ "$(cat "$chroot/day" 2>/dev/null)" != "$day" ]; then
   [ ! -e "$chroot" ] || sudo rm -rf --one-file-system "$chroot"
   mkdir -p "$chroot"
   sudo mkarchroot -C "$pacman_conf" -M /usr/share/devtools/makepkg.conf.d/x86_64.conf "$chroot/root" base-devel
-  echo "MAKEFLAGS=\"-j\$(nproc)\"" | sudo tee "$chroot/root/etc/makepkg.conf.d/jobs.conf" >/dev/null
   echo "$day" >"$chroot/day"
 fi
+echo "MAKEFLAGS=\"-j\$(nproc)\"" | sudo tee "$chroot/root/etc/makepkg.conf.d/jobs.conf" >/dev/null
 
 # The pins must be the day's own versions: a package pinned to another one couldn't be installed
 # beside that day's Arch
