@@ -4,3 +4,4 @@
 /packages/*/src/
 /packages/*/pkg/
 /packages/*/mars/
+/packages/mars-system/mars-system.install

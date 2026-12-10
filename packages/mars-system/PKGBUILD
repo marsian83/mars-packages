@@ -1,0 +1,23 @@
+# Stamped by tools/stamp from packages/mars-version.sh
+pkgname=mars-system
+pkgver=2026.12.10
+pkgrel=1
+_commit=28fd18134c1f5be709b0dc87c6651d01fb5639c8
+_sum=0d3efa87309ca9ddedc21020016b488642344c056a2387b2a6313f957e99e7c5
+pkgdesc="Mars Linux's system side: root helpers, system units, polkit, udev, tmpfiles, sysusers and pacman hooks"
+arch=(x86_64)
+url='https://github.com/marsian83/mars'
+license=(GPL-3.0-or-later)
+depends=(bash polkit python sudo systemd)
+makedepends=(git)
+install=mars-system.install
+# The install script lives in the Mars source; tools/build copies it from _commit next to this file
+_install_from=pkg/mars-system.install
+source=("mars::git+$url.git#commit=$_commit")
+sha256sums=("$_sum")
+
+package() {
+  make -C mars install-system DESTDIR="$pkgdir"
+  # its files in /etc, listed by install-system as they are laid out
+  mapfile -t backup <"$pkgdir/usr/share/mars/system/backup"
+}
