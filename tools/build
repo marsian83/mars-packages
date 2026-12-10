@@ -2,16 +2,36 @@
 # Builds packages in a clean chroot of Arch Linux as it was on the day mars-snapshot names, so
 # a package is built against the same Arch that machines running it have.
 #   tools/build PACKAGE...        on Arch, with devtools, as a user who may sudo
+#   tools/build all               every package, in build order (tools/lib.sh)
+# PACKAGE is a folder under packages/. Packages are built in build order whatever order they are
+# named in; a Mars package one of them depends on must have been built (it is installed into the
+# chroot from the output folder, since the chroot has only Arch's repositories). The PKGBUILDs
+# must be in step with packages/mars-version.sh (tools/stamp), and its pins must be what the day
+# has.
 # The chroot and the downloaded sources stay in MARS_PACKAGES_STATE (default
 # ~/.local/state/mars-packages); the packages land in MARS_PACKAGES_OUT (default out/ in this repository).
 set -euo pipefail
 repo=$(dirname "$(dirname "$(realpath "$0")")")
+. "$repo/tools/lib.sh"
 state=$(realpath -m "${MARS_PACKAGES_STATE:-${XDG_STATE_HOME:-$HOME/.local/state}/mars-packages}")
 out=$(realpath -m "${MARS_PACKAGES_OUT:-$repo/out}")
 chroot=$state/chroot
-[ $# -gt 0 ] || { echo "usage: tools/build PACKAGE..." >&2; exit 2; }
+[ $# -gt 0 ] || { echo "usage: tools/build PACKAGE...|all" >&2; exit 2; }
 
-day=$(sed -n 's/^pkgver=\([0-9]\{4\}\)\([0-9]\{2\}\)\([0-9]\{2\}\)$/\1\/\2\/\3/p' "$repo/packages/mars-snapshot/PKGBUILD")
+declare -A wanted=()
+for package in "$@"; do
+  if [ "$package" = all ]; then
+    for package in "${build_order[@]}"; do wanted[$package]=1; done
+    continue
+  fi
+  [ -f "$repo/packages/$package/PKGBUILD" ] || { echo "build: no package $package" >&2; exit 1; }
+  [[ " ${build_order[*]} " == *" $package "* ]] || { echo "build: $package isn't in build_order (tools/lib.sh)" >&2; exit 1; }
+  wanted[$package]=1
+done
+
+"$repo/tools/stamp" --check
+
+day=$(snapshot_day "$repo")
 [ -n "$day" ] || { echo "build: no YYYYMMDD pkgver in mars-snapshot" >&2; exit 1; }
 
 pacman_conf=$state/pacman.conf
@@ -38,8 +58,68 @@ if [ "$(cat "$chroot/day" 2>/dev/null)" != "$day" ]; then
   echo "$day" >"$chroot/day"
 fi
 
-for package in "$@"; do
-  [ -f "$repo/packages/$package/PKGBUILD" ] || { echo "build: no package $package" >&2; exit 1; }
-  (cd "$repo/packages/$package" &&
-    PKGDEST=$out SRCDEST=$state/sources LOGDEST=$state makechrootpkg -c -r "$chroot")
+# The pins must be the day's own versions: a package pinned to another one couldn't be installed
+# beside that day's Arch
+. "$repo/packages/mars-version.sh"
+sync=$chroot/root/var/lib/pacman/sync
+for pin in "${pins[@]}"; do
+  key=${pin%%:*} name=${pin#*:}
+  found=$(db_version "$name" "$sync/core.db" "$sync/extra.db") || { echo "build: $name isn't in Arch on $day" >&2; exit 1; }
+  if [ "$(pin_value "$key" "$found")" != "${!key}" ]; then
+    echo "build: packages/mars-version.sh pins $key=${!key}, Arch on $day has $name $found (tools/bump moves the pins)" >&2
+    exit 1
+  fi
+done
+
+# An install script the Mars source keeps (_install_from=PATH in a PKGBUILD) is copied from the
+# pinned commit next to its PKGBUILD, where makepkg looks for it
+for folder in "${build_order[@]}"; do
+  install_from=$(sed -n 's/^_install_from=//p' "$repo/packages/$folder/PKGBUILD")
+  [ -n "$install_from" ] || continue
+  mirror=$state/sources/mars
+  [ -d "$mirror" ] || git clone --mirror "$mars_url" "$mirror"
+  git --git-dir="$mirror" cat-file -e "$_commit^{commit}" 2>/dev/null || git --git-dir="$mirror" fetch --all -p
+  git --git-dir="$mirror" show "$_commit:$install_from" >"$repo/packages/$folder/$folder.install"
+done
+
+# Each package's names, version, arch and Mars dependencies, from its .SRCINFO
+declare -A folder_of=() version_of=() needs=()
+for folder in "${build_order[@]}"; do
+  info=$(cd "$repo/packages/$folder" && makepkg --printsrcinfo)
+  version=$(awk -F' = ' '$1 == "\tpkgver" { v = $2 } $1 == "\tpkgrel" { r = $2 } END { print v "-" r }' <<<"$info")
+  for name in $(awk -F' = ' '$1 == "pkgname" { print $2 }' <<<"$info"); do
+    folder_of[$name]=$folder
+    version_of[$name]=$version
+  done
+  needs[$folder]=$(awk -F' = ' '$1 ~ /^\t(make|check)?depends$/ { sub(/[<>=].*/, "", $2); print $2 }' <<<"$info" | sort -u | tr '\n' ' ')
+done
+
+# mars_deps FOLDER: every Mars package FOLDER needs to build, and every one those need
+declare -A seen=()
+mars_deps() {
+  local dep
+  for dep in ${needs[$1]}; do
+    [ -n "${folder_of[$dep]:-}" ] && [ -z "${seen[$dep]:-}" ] || continue
+    seen[$dep]=1
+    echo "$dep"
+    mars_deps "${folder_of[$dep]}"
+  done
+}
+
+for package in "${build_order[@]}"; do
+  [ -n "${wanted[$package]:-}" ] || continue
+  dir=$repo/packages/$package
+
+  installs=()
+  seen=()
+  for dep in $(mars_deps "$package"); do
+    files=("$out/$dep-${version_of[$dep]}"-{x86_64,any}.pkg.tar.zst)
+    found=
+    for file in "${files[@]}"; do [ -f "$file" ] && found=$file; done
+    [ -n "$found" ] || { echo "build: $package needs $dep ${version_of[$dep]}: build ${folder_of[$dep]} first" >&2; exit 1; }
+    installs+=(-I "$found")
+  done
+
+  (cd "$dir" &&
+    PKGDEST=$out SRCDEST=$state/sources LOGDEST=$state makechrootpkg -c -r "$chroot" "${installs[@]}")
 done
