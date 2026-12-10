@@ -1,9 +1,9 @@
 # Stamped by tools/stamp from packages/mars-version.sh
 pkgname=mars-shell
-pkgver=2026.12.10.2
+pkgver=2026.12.10.3
 pkgrel=1
-_commit=df0045ff786e38eefb9587df86a215efeb085a10
-_sum=99b017ca64f56f88c5481f9c4528afdcca86158a7d2b75c23f396718446f6dee
+_commit=888bfd68d08045b9807e74bd7acae7d92b918da9
+_sum=e2585f599ff5ae525a947697fb090f56df3d4a91eb1f3bc9c6b438f641deaba7
 # mars-ui uses Qt's private API (GuiPrivate, QuickPrivate, WaylandClientPrivate), which changes
 # with every Qt release: it runs only on the Qt it was built with
 _qt=6.12.1
@@ -64,6 +64,11 @@ prepare() {
 _make() {
   export RUSTUP_TOOLCHAIN=stable
   export CARGO_NET_OFFLINE=true
+  # line tables name every function and line in a backtrace; full debug info makes the
+  # link-time optimised mars-core link need more memory than a build machine may have. The
+  # same flags in build() and package(), or install compiles everything again
+  RUSTFLAGS=${RUSTFLAGS//-C debuginfo=2/-C debuginfo=line-tables-only}
+  export RUSTFLAGS
   export CARGO_PROFILE_RELEASE_STRIP=false
   export CARGO_PROFILE_RELEASE_INCREMENTAL=false
   # About and the running-vs-installed check name this build
@@ -73,10 +78,6 @@ _make() {
 }
 
 build() {
-  # line tables name every function and line in a backtrace; full debug info makes the
-  # link-time optimised mars-core link need more memory than a build machine may have
-  RUSTFLAGS=${RUSTFLAGS//-C debuginfo=2/-C debuginfo=line-tables-only}
-  export RUSTFLAGS
   _make all
 }
 

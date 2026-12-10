@@ -1,0 +1,22 @@
+# The service is turned on once, at install: a later `systemctl disable` stays. pacman's own
+# hooks make the mars-camera user and reload udev; v4l2loopback loads at the next start.
+_camera_booted() {
+  [ -d /run/systemd/system ] && ! systemd-detect-virt -qr 2>/dev/null
+}
+
+post_install() {
+  systemctl enable -q mars-camera.service 2>/dev/null || true
+}
+
+pre_remove() {
+  if _camera_booted; then
+    systemctl disable -q --now mars-camera.service 2>/dev/null || true
+  else
+    systemctl disable -q mars-camera.service 2>/dev/null || true
+  fi
+}
+
+post_remove() {
+  _camera_booted && systemctl daemon-reload
+  return 0
+}
