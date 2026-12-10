@@ -1,0 +1,172 @@
+# Stamped by tools/stamp from packages/mars-version.sh
+pkgname=mars
+pkgver=2026.12.10
+pkgrel=1
+pkgdesc='Mars Linux: the whole desktop, and the Arch packages it uses'
+arch=(any)
+url='https://github.com/marsian83/mars'
+license=(GPL-3.0-or-later)
+# The Mars packages at this release, then the Arch packages of the Mars source's packages.txt at
+# _commit (less what only builds use: pkgconf, wayland-protocols, cmake, ninja, ccache,
+# hyprwayland-scanner, sccache, mold, rust, stow, jsoncpp). Its "optional:" and "gpu-*:" lines
+# are optdepends: the Store may remove the first, and the installer picks a GPU's.
+depends=(
+  "mars-desktop=$pkgver"
+  "mars-gio-launch=$pkgver"
+  "mars-hypr-plugins=$pkgver"
+  "mars-mount=$pkgver"
+  "mars-nightlight=$pkgver"
+  "mars-shell=$pkgver"
+  "mars-shell-send=$pkgver"
+  "mars-system=$pkgver"
+  "mars-undo=$pkgver"
+  mars-keyring
+  mars-mirrorlist
+  mars-snapshot
+  otf-geist
+  7zip
+  accountsservice
+  adwaita-cursors
+  adwaita-fonts
+  adw-gtk-theme
+  alsa-lib
+  base-devel
+  bat
+  bluez
+  brightnessctl
+  bubblewrap
+  cava
+  cliphist
+  curl
+  dkms
+  dnsmasq
+  eza
+  ffmpeg
+  foot
+  fprintd
+  fzf
+  ghostty
+  gnome-keyring
+  grim
+  gst-plugin-libcamera
+  gst-plugin-pipewire
+  gst-plugins-bad
+  gst-plugins-base
+  gst-plugins-good
+  gst-plugin-va
+  gstreamer
+  gtk4
+  gtk4-layer-shell
+  gtk-layer-shell
+  gtk-update-icon-cache
+  gvfs
+  gvfs-mtp
+  gvfs-smb
+  hostapd
+  hypridle
+  hyprland
+  hyprpicker
+  iw
+  iwd
+  jkqtplotter
+  jq
+  kernel-modules-hook
+  keychain
+  kguiaddons
+  kimageformats
+  kwindowsystem
+  layer-shell-qt
+  less
+  libarchive
+  libnotify
+  libpipewire
+  libpulse
+  libqalculate
+  libxkbcommon
+  linux-firmware
+  localsearch
+  mangohud
+  mesa
+  nftables
+  noise-suppression-for-voice
+  noto-fonts
+  noto-fonts-cjk
+  noto-fonts-emoji
+  onnxruntime-cpu
+  opus
+  otf-geist-mono-nerd
+  pinentry
+  pipewire-alsa
+  pipewire-audio
+  pipewire-pulse
+  playerctl
+  poppler
+  publicsuffix-list
+  python
+  python-cairo
+  python-gobject
+  python-icalendar
+  python-pillow
+  python-recurring-ical-events
+  qrencode
+  qt6-base
+  qt6-declarative
+  qt6-imageformats
+  qt6-multimedia
+  qt6-multimedia-ffmpeg
+  qt6-shadertools
+  qt6-svg
+  qt6-wayland
+  slurp
+  sof-firmware
+  sound-theme-freedesktop
+  sqlite
+  swaybg
+  swh-plugins
+  systemd-resolvconf
+  tesseract
+  tesseract-data-eng
+  tesseract-data-osd
+  tmux
+  translate-shell
+  ttf-nerd-fonts-symbols
+  ttf-nerd-fonts-symbols-mono
+  udisks2
+  ufw
+  uwsm
+  v4l2loopback-dkms
+  wayland
+  wf-recorder
+  wgcf
+  wireguard-tools
+  wireless-regdb
+  wireplumber
+  wl-clipboard
+  wtype
+  xdg-dbus-proxy
+  xdg-desktop-portal-hyprland
+  xdg-terminal-exec
+  xdg-user-dirs
+  xdg-utils
+  zbar
+  zoxide
+  zsh
+)
+optdepends=(
+  "mars-camera: the camera daemon (Settings > Camera)"
+  "mars-dictate: hold-to-talk dictation"
+  "mars-inbox: the Inbox (WhatsApp, Telegram, Slack, Gmail)"
+  "mars-link: phones and tablets (Devices)"
+  'btop: what is running, in the terminal'
+  'fastfetch: system info in the terminal'
+  'fetch-git: the spinning distro logo beside fastfetch'
+  'github-cli: the Welcome screen signs in to GitHub through it'
+  'mpv: plays video and audio files'
+  'zen-browser-bin: the web browser'
+  'intel-compute-runtime: Intel graphics: the GPU runtime dictation runs on'
+  'intel-media-driver: Intel graphics: video decoding'
+  'ocl-icd: Intel graphics: OpenCL loader'
+  'vulkan-intel: Intel graphics: Vulkan'
+  'vulkan-nouveau: NVIDIA graphics: Vulkan'
+  'vulkan-radeon: AMD graphics: Vulkan'
+)
