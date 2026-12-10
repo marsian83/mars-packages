@@ -16,3 +16,57 @@ listing() {
     { previous = $0 }
     END { if (file != "") print file, sha256, package, version }' <<<"$entries"
 }
+
+# The Mars source every Mars package is built from, at the commit packages/mars-version.sh names
+mars_url=https://github.com/marsian83/mars.git
+# The first line of a PKGBUILD that tools/stamp keeps in step with packages/mars-version.sh
+stamp_line='# Stamped by tools/stamp from packages/mars-version.sh'
+# Every package, each after the ones it needs installed to build (its Mars dependencies)
+build_order=(
+  mars-keyring mars-mirrorlist mars-snapshot
+  geist-font zen-browser-bin fetch-git
+  mars-system mars-undo mars-mount mars-nightlight mars-shell
+  mars-shell-send mars-gio-launch mars-hypr-plugins mars-desktop
+  mars-inbox mars-link mars-camera mars-camera-intel mars-dictate
+  mars
+)
+# The pins in packages/mars-version.sh, each with the Arch package it pins. _qt has no pkgrel:
+# it pins every Qt module the shell uses private parts of, all versioned together.
+pins=(_qt:qt6-base _hyprland:hyprland _aquamarine:aquamarine _hyprutils:hyprutils
+  _hyprlang:hyprlang _hyprgraphics:hyprgraphics _hyprcursor:hyprcursor)
+
+# snapshot_day REPO: the YYYY/MM/DD that mars-snapshot's pkgver names
+snapshot_day() {
+  sed -n 's/^pkgver=\([0-9]\{4\}\)\([0-9]\{2\}\)\([0-9]\{2\}\)$/\1\/\2\/\3/p' "$1/packages/mars-snapshot/PKGBUILD"
+}
+
+# db_version NAME DB...: NAME's VERSION-PKGREL in the first sync database that has it
+db_version() {
+  local name=$1 db
+  shift
+  for db in "$@"; do
+    bsdtar -tf "$db" | awk -v n="$name" '
+      /\/$/ {
+        sub(/\/$/, ""); i = split($0, p, "-"); if (i < 3) next
+        name = p[1]; for (j = 2; j <= i - 2; j++) name = name "-" p[j]
+        if (name == n) { print p[i - 1] "-" p[i]; exit }
+      }' | grep . && return 0
+  done
+  return 1
+}
+
+# pin_value KEY VERSION: what packages/mars-version.sh holds for a pin, from the day's VERSION-PKGREL
+pin_value() {
+  case $1 in
+    _qt) echo "${2%-*}" ;;
+    *) echo "$2" ;;
+  esac
+}
+
+# stamped VERSIONS PKGBUILD: PKGBUILD with each NAME= line VERSIONS has replaced by its value there
+stamped() {
+  awk '
+    NR == FNR { if (match($0, /^[A-Za-z_][A-Za-z0-9_]*=/)) val[substr($0, 1, RLENGTH - 1)] = substr($0, RLENGTH + 1); next }
+    match($0, /^[A-Za-z_][A-Za-z0-9_]*=/) && (substr($0, 1, RLENGTH - 1) in val) { print substr($0, 1, RLENGTH) val[substr($0, 1, RLENGTH - 1)]; next }
+    { print }' "$1" "$2"
+}

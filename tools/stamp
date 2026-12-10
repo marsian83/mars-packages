@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Keeps the PKGBUILDs in step with packages/mars-version.sh: in every PKGBUILD whose first line is
+# the stamp line, each line NAME=... that mars-version.sh also sets gets mars-version.sh's value.
+#   tools/stamp           rewrite the PKGBUILDs that differ
+#   tools/stamp --check   change nothing; fail naming each PKGBUILD that differs
+set -euo pipefail
+repo=$(dirname "$(dirname "$(realpath "$0")")")
+. "$repo/tools/lib.sh"
+versions=$repo/packages/mars-version.sh
+check=false
+case ${1:-} in
+  --check) check=true ;;
+  '') ;;
+  *) echo "usage: tools/stamp [--check]" >&2; exit 2 ;;
+esac
+
+stale=()
+for pkgbuild in "$repo"/packages/*/PKGBUILD; do
+  [ "$(head -n1 "$pkgbuild")" = "$stamp_line" ] || continue
+  new=$(mktemp "$pkgbuild.XXXXXX")
+  stamped "$versions" "$pkgbuild" >"$new"
+  if cmp -s "$new" "$pkgbuild"; then
+    rm -f "$new"
+  elif $check; then
+    rm -f "$new"
+    stale+=("${pkgbuild#"$repo"/}")
+  else
+    chmod 644 "$new"
+    mv -f "$new" "$pkgbuild"
+    echo "stamped ${pkgbuild#"$repo"/}"
+  fi
+done
+if [ ${#stale[@]} -gt 0 ]; then
+  echo "stamp: not in step with packages/mars-version.sh (run tools/stamp): ${stale[*]}" >&2
+  exit 1
+fi

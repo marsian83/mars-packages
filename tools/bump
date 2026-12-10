@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+# Starts a release: points packages/mars-version.sh at a commit of the Mars source, gives it a new
+# version, reads the pins from the mars-snapshot day, resets pkgrel to 1 in the stamped PKGBUILDs
+# and stamps them (tools/stamp).
+#   tools/bump COMMIT [VERSION]   VERSION defaults to today (UTC) as YYYY.MM.DD; a second
+#                                 release on one day names one, such as 2026.12.10.1
+# The commit is read from a mirror of the Mars source kept with makepkg's downloads (it must be
+# pushed), or from the checkout MARS_SOURCE names (a commit not pushed yet: it must be pushed
+# before tools/build can fetch it).
+set -euo pipefail
+repo=$(dirname "$(dirname "$(realpath "$0")")")
+. "$repo/tools/lib.sh"
+state=$(realpath -m "${MARS_PACKAGES_STATE:-${XDG_STATE_HOME:-$HOME/.local/state}/mars-packages}")
+versions=$repo/packages/mars-version.sh
+[ $# -ge 1 ] && [ $# -le 2 ] || { echo "usage: tools/bump COMMIT [VERSION]" >&2; exit 2; }
+
+if [ -n "${MARS_SOURCE:-}" ]; then
+  git_dir=$(git -C "$MARS_SOURCE" rev-parse --absolute-git-dir)
+else
+  # makepkg keeps a git source as a bare mirror named after the source (mars::git+...)
+  git_dir=$state/sources/mars
+  if [ ! -d "$git_dir" ]; then
+    mkdir -p "$state/sources"
+    git clone --mirror "$mars_url" "$git_dir"
+  fi
+  git --git-dir="$git_dir" fetch --all -p
+fi
+commit=$(git --git-dir="$git_dir" rev-parse --verify "$1^{commit}")
+sum=$(git --git-dir="$git_dir" -c core.abbrev=no archive --format tar "$commit" | sha256sum | cut -d' ' -f1)
+
+current=$(sed -n 's/^pkgver=//p' "$versions")
+version=${2:-$(date -u +%Y.%m.%d)}
+[[ $version =~ ^[0-9]+(\.[0-9]+)*$ ]] || { echo "bump: a version is numbers and dots ($version)" >&2; exit 1; }
+if [ "$(vercmp "$version" "$current")" -le 0 ]; then
+  echo "bump: $version isn't newer than $current: name one, such as $current.1" >&2
+  exit 1
+fi
+
+# The pins, from the Arch Linux Archive's databases of the mars-snapshot day
+day=$(snapshot_day "$repo")
+[ -n "$day" ] || { echo "bump: no YYYYMMDD pkgver in mars-snapshot" >&2; exit 1; }
+dbs=$state/db/$day
+mkdir -p "$dbs"
+for arch_repo in core extra; do
+  [ -s "$dbs/$arch_repo.db" ] ||
+    curl -fsSL -o "$dbs/$arch_repo.db" "https://archive.archlinux.org/repos/$day/$arch_repo/os/x86_64/$arch_repo.db"
+done
+
+new=$(mktemp "$versions.XXXXXX")
+{
+  printf 'pkgver=%s\n_commit=%s\n_sum=%s\n' "$version" "$commit" "$sum"
+  for pin in "${pins[@]}"; do
+    found=$(db_version "${pin#*:}" "$dbs/core.db" "$dbs/extra.db") ||
+      { echo "bump: ${pin#*:} isn't in Arch on $day" >&2; rm -f "$new"; exit 1; }
+    printf '%s=%s\n' "${pin%%:*}" "$(pin_value "${pin%%:*}" "$found")"
+  done
+} >"$new.values"
+stamped "$new.values" "$versions" >"$new"
+rm -f "$new.values"
+chmod 644 "$new"
+mv -f "$new" "$versions"
+
+for pkgbuild in "$repo"/packages/*/PKGBUILD; do
+  [ "$(head -n1 "$pkgbuild")" = "$stamp_line" ] || continue
+  sed -i 's/^pkgrel=.*/pkgrel=1/' "$pkgbuild"
+done
+"$repo/tools/stamp"
+echo "Mars $version: ${commit:0:12}, pins from Arch on $day"
