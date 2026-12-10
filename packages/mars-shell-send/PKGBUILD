@@ -1,0 +1,24 @@
+# Stamped by tools/stamp from packages/mars-version.sh
+pkgname=mars-shell-send
+pkgver=2026.12.10
+pkgrel=1
+_commit=28fd18134c1f5be709b0dc87c6651d01fb5639c8
+_sum=0d3efa87309ca9ddedc21020016b488642344c056a2387b2a6313f957e99e7c5
+pkgdesc='The quick way for Mars Linux's keys and scripts to talk to the running shell'
+arch=(x86_64)
+url='https://github.com/marsian83/mars'
+license=(GPL-3.0-or-later)
+depends=(glibc "mars-shell=$pkgver")
+makedepends=(git)
+# the Makefile strips what it links
+options=(!debug)
+source=("mars::git+$url.git#commit=$_commit")
+sha256sums=("$_sum")
+
+build() {
+  make -C mars/src/mars-shell-send
+}
+
+package() {
+  make -C mars/src/mars-shell-send install PREFIX=/usr DESTDIR="$pkgdir"
+}
