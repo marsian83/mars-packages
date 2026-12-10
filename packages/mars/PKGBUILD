@@ -85,7 +85,6 @@ depends=(
   libqalculate
   libxkbcommon
   linux-firmware
-  localsearch
   mangohud
   mesa
   nftables
