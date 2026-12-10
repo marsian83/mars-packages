@@ -1,0 +1,46 @@
+# Stamped by tools/stamp from packages/mars-version.sh
+pkgname=mars-inbox
+pkgver=2026.12.10
+pkgrel=1
+_commit=28fd18134c1f5be709b0dc87c6651d01fb5639c8
+_sum=0d3efa87309ca9ddedc21020016b488642344c056a2387b2a6313f957e99e7c5
+pkgdesc='Inbox for Mars Linux: WhatsApp, Telegram, Slack and Gmail in one place'
+arch=(x86_64)
+url='https://github.com/marsian83/mars'
+license=(GPL-3.0-or-later)
+depends=(
+  "mars-shell=$pkgver"
+  alsa-lib
+  ffmpeg
+  gcc-libs
+  glibc
+  libpulse
+  pipewire
+  qrencode
+  sqlite
+  wayland
+  wl-clipboard
+)
+makedepends=(cargo cmake git)
+source=("mars::git+$url.git#commit=$_commit")
+sha256sums=("$_sum")
+
+prepare() {
+  cd mars/src/mars-inbox
+  export RUSTUP_TOOLCHAIN=stable
+  cargo fetch --locked --target "$(rustc --print host-tuple)"
+}
+
+_make() {
+  export RUSTUP_TOOLCHAIN=stable
+  export CARGO_NET_OFFLINE=true
+  make -C "$srcdir/mars/src/mars-inbox" TARGET="$srcdir/target" "$@"
+}
+
+build() {
+  _make all
+}
+
+package() {
+  _make install PREFIX=/usr DESTDIR="$pkgdir"
+}

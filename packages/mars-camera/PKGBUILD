@@ -1,0 +1,41 @@
+# Stamped by tools/stamp from packages/mars-version.sh
+pkgname=mars-camera
+pkgver=2026.12.10
+pkgrel=1
+_commit=28fd18134c1f5be709b0dc87c6651d01fb5639c8
+_sum=0d3efa87309ca9ddedc21020016b488642344c056a2387b2a6313f957e99e7c5
+pkgdesc="Mars Linux's camera daemon: every camera as one apps can open, with framing, light and a privacy key"
+arch=(x86_64)
+url='https://github.com/marsian83/mars'
+license=(GPL-3.0-or-later)
+depends=(
+  "mars-system=$pkgver"
+  acl
+  glib2
+  glibc
+  gst-plugin-libcamera
+  gst-plugin-pipewire
+  gst-plugins-bad
+  gst-plugins-base-libs
+  gst-plugins-good
+  gstreamer
+  systemd-libs
+  v4l2loopback-dkms
+)
+makedepends=(git)
+optdepends=(
+  'mars-camera-intel: the built-in camera of Intel Lunar Lake laptops (IPU7)'
+  'onnxruntime-cpu: Auto framing'
+)
+# the Makefile strips what it links
+options=(!debug)
+source=("mars::git+$url.git#commit=$_commit")
+sha256sums=("$_sum")
+
+build() {
+  make -C mars/src/mars-camera
+}
+
+package() {
+  make -C mars/src/mars-camera install PREFIX=/usr DESTDIR="$pkgdir"
+}

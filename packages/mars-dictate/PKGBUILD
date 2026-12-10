@@ -1,0 +1,28 @@
+# Stamped by tools/stamp from packages/mars-version.sh
+pkgname=mars-dictate
+pkgver=2026.12.10
+pkgrel=1
+_commit=28fd18134c1f5be709b0dc87c6651d01fb5639c8
+_sum=0d3efa87309ca9ddedc21020016b488642344c056a2387b2a6313f957e99e7c5
+pkgdesc='Hold-to-talk dictation for Mars Linux (its speech models and Python environment are fetched per account when turned on)'
+arch=(any)
+url='https://github.com/marsian83/mars'
+license=(GPL-3.0-or-later)
+depends=(
+  "mars-desktop=$pkgver"
+  "mars-hypr-plugins=$pkgver"
+  hyprland
+  pipewire
+  python
+  wireplumber
+  wl-clipboard
+  wtype
+)
+makedepends=(git)
+optdepends=('intel-compute-runtime: runs the models on an Intel GPU')
+source=("mars::git+$url.git#commit=$_commit")
+sha256sums=("$_sum")
+
+package() {
+  make -C mars/src/mars-dictate install PREFIX=/usr DESTDIR="$pkgdir"
+}

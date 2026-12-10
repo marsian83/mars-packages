@@ -1,0 +1,56 @@
+# Stamped by tools/stamp from packages/mars-version.sh
+pkgname=mars-link
+pkgver=2026.12.10
+pkgrel=1
+_commit=28fd18134c1f5be709b0dc87c6651d01fb5639c8
+_sum=0d3efa87309ca9ddedc21020016b488642344c056a2387b2a6313f957e99e7c5
+pkgdesc='Mars Linux and a phone or tablet as one: files, clipboard, notifications, sound, camera, a second screen'
+arch=(x86_64)
+url='https://github.com/marsian83/mars'
+license=(GPL-3.0-or-later)
+depends=(
+  "mars-shell=$pkgver"
+  "mars-system=$pkgver"
+  bluez
+  gcc-libs
+  glib2
+  glibc
+  gst-plugin-pipewire
+  gst-plugin-va
+  gst-plugins-bad
+  gst-plugins-base-libs
+  gst-plugins-good
+  gstreamer
+  hyprland
+  libpipewire
+  mesa
+  opus
+  pipewire
+  wayland
+  wireplumber
+  xdg-desktop-portal-hyprland
+)
+makedepends=(cargo git)
+source=("mars::git+$url.git#commit=$_commit")
+sha256sums=("$_sum")
+
+prepare() {
+  cd mars/src/mars-link
+  export RUSTUP_TOOLCHAIN=stable
+  cargo fetch --locked --target "$(rustc --print host-tuple)"
+}
+
+# The daemon, and the phone app the Mars source carries (share/mars/link)
+_make() {
+  export RUSTUP_TOOLCHAIN=stable
+  export CARGO_NET_OFFLINE=true
+  make -C "$srcdir/mars/src/mars-link" TARGET="$srcdir/target" "$@"
+}
+
+build() {
+  _make all
+}
+
+package() {
+  _make install PREFIX=/usr DESTDIR="$pkgdir"
+}
