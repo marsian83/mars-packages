@@ -1,6 +1,6 @@
 # Stamped by tools/stamp from packages/mars-version.sh
 pkgname=mars-camera-intel
-pkgver=2026.12.10.5
+pkgver=2026.12.11.1
 pkgrel=1
 _bins=0525cdfb501b56dcffbacd4e46a13c63ab0f2866
 _hal=30ad691a040142e362e5ea0158460366386b9465

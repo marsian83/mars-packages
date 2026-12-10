@@ -1,9 +1,9 @@
 # Stamped by tools/stamp from packages/mars-version.sh
 pkgname=mars-undo
-pkgver=2026.12.10.5
+pkgver=2026.12.11.1
 pkgrel=1
-_commit=96c539cb5ca778cec6c7ff02c14c3eed1bb6a57e
-_sum=8d1d15128f98f58b9409a38c42135a740e2ad2431e61952accd1935483969a20
+_commit=bb3a51e0c12f5d8c0e96bf12b9fa4fe984474bd3
+_sum=624f47b77b1a018affe217f1b9414f8711a68b36ab2b8eba9fbfc6c6d2f9a1d8
 pkgdesc='Undo the last update: a btrfs snapshot before each update, and the boot after three failed tries goes back to it'
 arch=(any)
 url='https://github.com/marsian83/mars'
