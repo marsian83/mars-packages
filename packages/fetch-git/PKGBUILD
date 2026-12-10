@@ -1,0 +1,28 @@
+# Vendored from the AUR (fetch-git, 2026-12-10), pinned to one commit with its checksum: a -git
+# package otherwise builds whatever the branch holds that day.
+pkgname=fetch-git
+_pkgname=fetch
+pkgver=2.3.0.r63.g3430aa9
+pkgrel=1
+_commit=3430aa9425862b2e0d29bbbb94d82b451ef53dc0
+pkgdesc="An animated 3D fetch tool for your terminal"
+arch=(x86_64 aarch64)
+url="https://github.com/areofyl/fetch"
+license=('ISC')
+depends=('glibc')
+makedepends=('git')
+provides=('fetch')
+conflicts=('fetch')
+source=("git+${url}.git#commit=${_commit}")
+sha256sums=('922adc3b30bda09459eb4658d9aa491d78bd755ca6765fdafbb6ba8a2ee01b97')
+
+build() {
+  cd "${srcdir}/${_pkgname}"
+  make CC=cc CFLAGS="${CFLAGS}"
+}
+
+package() {
+  cd "${srcdir}/${_pkgname}"
+  make PREFIX="${pkgdir}/usr" install
+  install -Dm644 LICENSE -t "${pkgdir}/usr/share/licenses/${pkgname}"
+}
