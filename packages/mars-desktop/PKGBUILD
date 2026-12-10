@@ -1,0 +1,33 @@
+# Stamped by tools/stamp from packages/mars-version.sh
+pkgname=mars-desktop
+pkgver=2026.12.10
+pkgrel=1
+_commit=28fd18134c1f5be709b0dc87c6651d01fb5639c8
+_sum=0d3efa87309ca9ddedc21020016b488642344c056a2387b2a6313f957e99e7c5
+pkgdesc="The Mars Linux desktop's files: Hyprland settings, theme, scripts, user units, desktop entries and defaults"
+arch=(any)
+url='https://github.com/marsian83/mars'
+license=(GPL-3.0-or-later)
+depends=(
+  "mars-gio-launch=$pkgver"
+  "mars-hypr-plugins=$pkgver"
+  "mars-nightlight=$pkgver"
+  "mars-shell=$pkgver"
+  "mars-shell-send=$pkgver"
+  bash
+  hypridle
+  hyprland
+  jq
+  python
+  systemd
+  uwsm
+  xdg-desktop-portal-hyprland
+)
+makedepends=(git)
+backup=(etc/xdg/xdg-desktop-portal/hyprland-portals.conf)
+source=("mars::git+$url.git#commit=$_commit")
+sha256sums=("$_sum")
+
+package() {
+  make -C mars install-desktop PREFIX=/usr DESTDIR="$pkgdir"
+}
