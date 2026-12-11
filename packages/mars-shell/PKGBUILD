@@ -31,6 +31,7 @@ depends=(
   mesa
   poppler
   publicsuffix-list
+  qrencode
   "qt6-base=$_qt"
   "qt6-declarative=$_qt"
   qt6-imageformats
