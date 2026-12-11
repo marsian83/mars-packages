@@ -3,10 +3,10 @@
 # Sourced by the tools, never by a PKGBUILD: a PKGBUILD reads the same on its own.
 
 # The version of every package built from the Mars source, and the commit it is built from
-pkgver=2026.12.11.7
-_commit=7d16802f8d4c747d4cecf69773092621b45db742
+pkgver=2026.12.11.8
+_commit=93b52087ceb6793d8b6e24607447ccc04ef54d5c
 # sha256 of `git archive --format tar $_commit`, what makepkg checks a git source against
-_sum=8507285af5d1e0339fd0067251e3124a017dc1b05576ddb3708317a667753567
+_sum=1a299cdd8c1523803ca930b34b9ab6e2a70dc00d7cacb216b2f753ecc3c016c7
 
 # Arch packages whose private interfaces Mars builds against, exactly as the mars-snapshot day
 # has them (tools/bump reads them from that day; tools/build refuses a mismatch).
