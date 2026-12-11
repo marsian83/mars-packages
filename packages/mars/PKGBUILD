@@ -162,6 +162,7 @@ optdepends=(
   'fastfetch: system info in the terminal'
   'fetch-git: the spinning distro logo beside fastfetch'
   'github-cli: the Welcome screen signs in to GitHub through it'
+  'micro: edits text files in the terminal'
   'mpv: plays video and audio files'
   'zen-browser-bin: the web browser'
   'intel-compute-runtime: Intel graphics: the GPU runtime dictation runs on'

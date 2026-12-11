@@ -26,7 +26,8 @@ depends=(
   xdg-user-dirs
   xdg-desktop-portal-hyprland
 )
-makedepends=(git)
+# mpv's desktop entry says which video and audio types it is the default for (tools/mimeapps)
+makedepends=(git mpv)
 backup=(etc/xdg/xdg-desktop-portal/hyprland-portals.conf)
 install=mars-desktop.install
 # The install script lives in the Mars source; tools/build copies it from _commit next to this file
