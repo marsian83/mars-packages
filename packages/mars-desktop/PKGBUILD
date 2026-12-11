@@ -1,9 +1,9 @@
 # Stamped by tools/stamp from packages/mars-version.sh
 pkgname=mars-desktop
-pkgver=2026.12.11.8
+pkgver=2026.12.11.9
 pkgrel=1
-_commit=93b52087ceb6793d8b6e24607447ccc04ef54d5c
-_sum=1a299cdd8c1523803ca930b34b9ab6e2a70dc00d7cacb216b2f753ecc3c016c7
+_commit=5da54a802be5bfff193ef0406085deb8bd1184b0
+_sum=79200fdd0837ab6c38fb81b48875ac136aea88a9bbb2940715e787869397dc53
 pkgdesc="The Mars Linux desktop's files: Hyprland settings, theme, scripts, user units, desktop entries and defaults"
 arch=(any)
 url='https://github.com/marsian83/mars'
@@ -36,16 +36,140 @@ _install_from=pkg/mars-desktop.install
 # its depth map, where mars-theme looks for them while no wallpaper is picked
 # BEGIN wallpapers: written by tools/wallpapers from the themes at _commit
 _wallpapers=(
+  marsian83/mars-wallpapers/defaults/catppuccin-frappe.jpg
+  marsian83/mars-wallpapers/defaults/catppuccin-frappe-depth.png
+  marsian83/mars-wallpapers/defaults/catppuccin-macchiato.jpg
+  marsian83/mars-wallpapers/defaults/catppuccin-macchiato-depth.png
+  marsian83/mars-wallpapers/defaults/catppuccin-mocha.jpg
+  marsian83/mars-wallpapers/defaults/catppuccin-mocha-depth.png
+  marsian83/mars-wallpapers/defaults/dracula.jpg
+  marsian83/mars-wallpapers/defaults/dracula-depth.png
+  marsian83/mars-wallpapers/defaults/everforest.jpg
+  marsian83/mars-wallpapers/defaults/everforest-depth.png
+  marsian83/mars-wallpapers/defaults/gruvbox-dark.jpg
+  marsian83/mars-wallpapers/defaults/gruvbox-dark-depth.png
+  marsian83/mars-wallpapers/defaults/gruvbox-material.jpg
+  marsian83/mars-wallpapers/defaults/gruvbox-material-depth.png
+  marsian83/mars-wallpapers/defaults/iceberg.jpg
+  marsian83/mars-wallpapers/defaults/iceberg-depth.png
   marsian83/mars-wallpapers/olympus-mons.jpg
+  marsian83/mars-wallpapers/olympus-mons-depth.png
+  marsian83/mars-wallpapers/defaults/nord.jpg
+  marsian83/mars-wallpapers/defaults/nord-depth.png
+  marsian83/mars-wallpapers/defaults/nordic.jpg
+  marsian83/mars-wallpapers/defaults/nordic-depth.png
+  marsian83/mars-wallpapers/defaults/oxocarbon.jpg
+  marsian83/mars-wallpapers/defaults/oxocarbon-depth.png
+  marsian83/mars-wallpapers/defaults/rose-pine-moon.jpg
+  marsian83/mars-wallpapers/defaults/rose-pine-moon-depth.png
+  marsian83/mars-wallpapers/defaults/rose-pine.jpg
+  marsian83/mars-wallpapers/defaults/rose-pine-depth.png
+  marsian83/mars-wallpapers/defaults/tokyo-night-moon.jpg
+  marsian83/mars-wallpapers/defaults/tokyo-night-moon-depth.png
+  marsian83/mars-wallpapers/defaults/tokyo-night.jpg
+  marsian83/mars-wallpapers/defaults/tokyo-night-depth.png
 )
 _wallpaper_files=(
+  79052d623bdf6d93-catppuccin-frappe.jpg
+  28fe59f981293ee8-catppuccin-frappe-depth.png
+  1f8c89806eb1c20b-catppuccin-macchiato.jpg
+  0e2a644cabd87fdd-catppuccin-macchiato-depth.png
+  12b3765b5be65f17-catppuccin-mocha.jpg
+  07751f6bcdc69b1d-catppuccin-mocha-depth.png
+  5f44311003844e64-dracula.jpg
+  48cc6a48eb46b138-dracula-depth.png
+  4d10fcd1aa94eb11-everforest.jpg
+  ec29f32a08384326-everforest-depth.png
+  713ca84a48c61a74-gruvbox-dark.jpg
+  43b7acd4ffd5a6d4-gruvbox-dark-depth.png
+  b76cf154c4e55359-gruvbox-material.jpg
+  9759d3d89f987add-gruvbox-material-depth.png
+  910b84f2da38ce5e-iceberg.jpg
+  2c8c293dd7a07f80-iceberg-depth.png
   a52758dac68c1dd8-olympus-mons.jpg
+  6b0cf5bff0af0294-olympus-mons-depth.png
+  35dbf01b79f7fb5d-nord.jpg
+  c75f94f7e23e9924-nord-depth.png
+  eb5e5e90bf7efe98-nordic.jpg
+  e74b5d4fa6c3a3f5-nordic-depth.png
+  12bcff38b54297d7-oxocarbon.jpg
+  dbfd602a0ba98b38-oxocarbon-depth.png
+  9350c69c6b980446-rose-pine-moon.jpg
+  d3538da4930f13b4-rose-pine-moon-depth.png
+  18010c0cc2e23183-rose-pine.jpg
+  5a6d4cc450d35e4e-rose-pine-depth.png
+  cb69b888c6af5e94-tokyo-night-moon.jpg
+  56228ea720d6e097-tokyo-night-moon-depth.png
+  64586c2827c7aabd-tokyo-night.jpg
+  7f85c0a3223eafd4-tokyo-night-depth.png
 )
 _wallpaper_sources=(
-  "a52758dac68c1dd8-olympus-mons.jpg::https://raw.githubusercontent.com/marsian83/mars-wallpapers/c5a329513038d6c2bd958ca0d46b5ae365a6fa60/olympus-mons.jpg"
+  "79052d623bdf6d93-catppuccin-frappe.jpg::https://raw.githubusercontent.com/marsian83/mars-wallpapers/289cb3526d7c0c6b98d18c0f6c8f84e5e33c3b10/defaults/catppuccin-frappe.jpg"
+  "28fe59f981293ee8-catppuccin-frappe-depth.png::https://raw.githubusercontent.com/marsian83/mars-wallpapers/289cb3526d7c0c6b98d18c0f6c8f84e5e33c3b10/defaults/catppuccin-frappe-depth.png"
+  "1f8c89806eb1c20b-catppuccin-macchiato.jpg::https://raw.githubusercontent.com/marsian83/mars-wallpapers/289cb3526d7c0c6b98d18c0f6c8f84e5e33c3b10/defaults/catppuccin-macchiato.jpg"
+  "0e2a644cabd87fdd-catppuccin-macchiato-depth.png::https://raw.githubusercontent.com/marsian83/mars-wallpapers/289cb3526d7c0c6b98d18c0f6c8f84e5e33c3b10/defaults/catppuccin-macchiato-depth.png"
+  "12b3765b5be65f17-catppuccin-mocha.jpg::https://raw.githubusercontent.com/marsian83/mars-wallpapers/289cb3526d7c0c6b98d18c0f6c8f84e5e33c3b10/defaults/catppuccin-mocha.jpg"
+  "07751f6bcdc69b1d-catppuccin-mocha-depth.png::https://raw.githubusercontent.com/marsian83/mars-wallpapers/289cb3526d7c0c6b98d18c0f6c8f84e5e33c3b10/defaults/catppuccin-mocha-depth.png"
+  "5f44311003844e64-dracula.jpg::https://raw.githubusercontent.com/marsian83/mars-wallpapers/289cb3526d7c0c6b98d18c0f6c8f84e5e33c3b10/defaults/dracula.jpg"
+  "48cc6a48eb46b138-dracula-depth.png::https://raw.githubusercontent.com/marsian83/mars-wallpapers/289cb3526d7c0c6b98d18c0f6c8f84e5e33c3b10/defaults/dracula-depth.png"
+  "4d10fcd1aa94eb11-everforest.jpg::https://raw.githubusercontent.com/marsian83/mars-wallpapers/289cb3526d7c0c6b98d18c0f6c8f84e5e33c3b10/defaults/everforest.jpg"
+  "ec29f32a08384326-everforest-depth.png::https://raw.githubusercontent.com/marsian83/mars-wallpapers/289cb3526d7c0c6b98d18c0f6c8f84e5e33c3b10/defaults/everforest-depth.png"
+  "713ca84a48c61a74-gruvbox-dark.jpg::https://raw.githubusercontent.com/marsian83/mars-wallpapers/289cb3526d7c0c6b98d18c0f6c8f84e5e33c3b10/defaults/gruvbox-dark.jpg"
+  "43b7acd4ffd5a6d4-gruvbox-dark-depth.png::https://raw.githubusercontent.com/marsian83/mars-wallpapers/289cb3526d7c0c6b98d18c0f6c8f84e5e33c3b10/defaults/gruvbox-dark-depth.png"
+  "b76cf154c4e55359-gruvbox-material.jpg::https://raw.githubusercontent.com/marsian83/mars-wallpapers/289cb3526d7c0c6b98d18c0f6c8f84e5e33c3b10/defaults/gruvbox-material.jpg"
+  "9759d3d89f987add-gruvbox-material-depth.png::https://raw.githubusercontent.com/marsian83/mars-wallpapers/289cb3526d7c0c6b98d18c0f6c8f84e5e33c3b10/defaults/gruvbox-material-depth.png"
+  "910b84f2da38ce5e-iceberg.jpg::https://raw.githubusercontent.com/marsian83/mars-wallpapers/289cb3526d7c0c6b98d18c0f6c8f84e5e33c3b10/defaults/iceberg.jpg"
+  "2c8c293dd7a07f80-iceberg-depth.png::https://raw.githubusercontent.com/marsian83/mars-wallpapers/289cb3526d7c0c6b98d18c0f6c8f84e5e33c3b10/defaults/iceberg-depth.png"
+  "a52758dac68c1dd8-olympus-mons.jpg::https://raw.githubusercontent.com/marsian83/mars-wallpapers/289cb3526d7c0c6b98d18c0f6c8f84e5e33c3b10/olympus-mons.jpg"
+  "6b0cf5bff0af0294-olympus-mons-depth.png::https://raw.githubusercontent.com/marsian83/mars-wallpapers/289cb3526d7c0c6b98d18c0f6c8f84e5e33c3b10/olympus-mons-depth.png"
+  "35dbf01b79f7fb5d-nord.jpg::https://raw.githubusercontent.com/marsian83/mars-wallpapers/289cb3526d7c0c6b98d18c0f6c8f84e5e33c3b10/defaults/nord.jpg"
+  "c75f94f7e23e9924-nord-depth.png::https://raw.githubusercontent.com/marsian83/mars-wallpapers/289cb3526d7c0c6b98d18c0f6c8f84e5e33c3b10/defaults/nord-depth.png"
+  "eb5e5e90bf7efe98-nordic.jpg::https://raw.githubusercontent.com/marsian83/mars-wallpapers/289cb3526d7c0c6b98d18c0f6c8f84e5e33c3b10/defaults/nordic.jpg"
+  "e74b5d4fa6c3a3f5-nordic-depth.png::https://raw.githubusercontent.com/marsian83/mars-wallpapers/289cb3526d7c0c6b98d18c0f6c8f84e5e33c3b10/defaults/nordic-depth.png"
+  "12bcff38b54297d7-oxocarbon.jpg::https://raw.githubusercontent.com/marsian83/mars-wallpapers/289cb3526d7c0c6b98d18c0f6c8f84e5e33c3b10/defaults/oxocarbon.jpg"
+  "dbfd602a0ba98b38-oxocarbon-depth.png::https://raw.githubusercontent.com/marsian83/mars-wallpapers/289cb3526d7c0c6b98d18c0f6c8f84e5e33c3b10/defaults/oxocarbon-depth.png"
+  "9350c69c6b980446-rose-pine-moon.jpg::https://raw.githubusercontent.com/marsian83/mars-wallpapers/289cb3526d7c0c6b98d18c0f6c8f84e5e33c3b10/defaults/rose-pine-moon.jpg"
+  "d3538da4930f13b4-rose-pine-moon-depth.png::https://raw.githubusercontent.com/marsian83/mars-wallpapers/289cb3526d7c0c6b98d18c0f6c8f84e5e33c3b10/defaults/rose-pine-moon-depth.png"
+  "18010c0cc2e23183-rose-pine.jpg::https://raw.githubusercontent.com/marsian83/mars-wallpapers/289cb3526d7c0c6b98d18c0f6c8f84e5e33c3b10/defaults/rose-pine.jpg"
+  "5a6d4cc450d35e4e-rose-pine-depth.png::https://raw.githubusercontent.com/marsian83/mars-wallpapers/289cb3526d7c0c6b98d18c0f6c8f84e5e33c3b10/defaults/rose-pine-depth.png"
+  "cb69b888c6af5e94-tokyo-night-moon.jpg::https://raw.githubusercontent.com/marsian83/mars-wallpapers/289cb3526d7c0c6b98d18c0f6c8f84e5e33c3b10/defaults/tokyo-night-moon.jpg"
+  "56228ea720d6e097-tokyo-night-moon-depth.png::https://raw.githubusercontent.com/marsian83/mars-wallpapers/289cb3526d7c0c6b98d18c0f6c8f84e5e33c3b10/defaults/tokyo-night-moon-depth.png"
+  "64586c2827c7aabd-tokyo-night.jpg::https://raw.githubusercontent.com/marsian83/mars-wallpapers/289cb3526d7c0c6b98d18c0f6c8f84e5e33c3b10/defaults/tokyo-night.jpg"
+  "7f85c0a3223eafd4-tokyo-night-depth.png::https://raw.githubusercontent.com/marsian83/mars-wallpapers/289cb3526d7c0c6b98d18c0f6c8f84e5e33c3b10/defaults/tokyo-night-depth.png"
 )
 _wallpaper_sums=(
+  79052d623bdf6d934fed624e4da2bb113a4e5dcd5ee70e6c0355b04775f64667
+  28fe59f981293ee8be7bcd78e77711a4bdad65f3de1cf1891b321dec2853794a
+  1f8c89806eb1c20be951d71395cd4063a6bd9e70d1bd8f1af33070e2fdf00fbc
+  0e2a644cabd87fdd164abcb7a7e63548808ab1593d9ed80c8d4f0cae07e06b30
+  12b3765b5be65f179e9ef3bf8b81c126f4c1f73c932ea8d4426e5e000fabed55
+  07751f6bcdc69b1d8f0c34dc1ccae8287abb781231c54a7a379b64bc7b4f6e82
+  5f44311003844e645f4c2cc75b4f043e63c29cf99823b66145059c62f1c75af0
+  48cc6a48eb46b13818349bc1e33addbd753997fdbfeedb9a9050bd98b5ee82ee
+  4d10fcd1aa94eb11c2dcc10f7941b73de2a3938238e41a9566530bd5136f3768
+  ec29f32a08384326e429b52081c25098f69e7351f315e0b93cd091c10b4c8331
+  713ca84a48c61a74481b57a7e0792343ef11389a8577dd6c3769ef0d8bf79f89
+  43b7acd4ffd5a6d4a2c0ddf9bd8257d6aa888c783357827c5e12b374a7e4eb73
+  b76cf154c4e553599f3744735b3725fce7fe183c6d191a9f7677030bad0cfd57
+  9759d3d89f987add8ed10d66803874514220a7d21d6a300d79306e2c446606f8
+  910b84f2da38ce5ead3ad35ade305ae57435b7adca464cf09959f9e1a2fe8311
+  2c8c293dd7a07f80cf394ed8f808d823cb897d08a814610344fd7288516032d9
   a52758dac68c1dd8f59f0ff6469b04688e4cf555a83d6ebc780f11ccd6bd01de
+  6b0cf5bff0af02942dd0be4cdd07a79e1252ecaa8b19f1e25f432a7de66dfa82
+  35dbf01b79f7fb5d85692a161bec82c3d74fe26ce3c51f0d685513671bb5b62f
+  c75f94f7e23e9924d974ebdb9fc040a35bd1a30d2f867e11c8e41badd694a37d
+  eb5e5e90bf7efe98f53e6cfe22dd90f06190910b8d5ad4f769d2f092c59655e1
+  e74b5d4fa6c3a3f56fa295b15292e8e157a912e313184e0fa03000c6360e63c1
+  12bcff38b54297d79353b542006fd39ce37763e2b7506632425d5830892411c7
+  dbfd602a0ba98b384a7f4b728f959135e79e1ecddffb4a588cd8ec02090034b0
+  9350c69c6b98044643aa0291d08b24e69ad44fa90331ff8a3604c647bf61a004
+  d3538da4930f13b48e83b7f7be30fb0a19aacf3e78d11ac115fd54ab68c498f6
+  18010c0cc2e23183097e7dd0519d96bbae72419a742772d7984bb51b007e0faa
+  5a6d4cc450d35e4eb91d36a1c333b254c4732fc76ab7213a408dd47831f215ba
+  cb69b888c6af5e947bbabefa6c4774cced0b5e1e7005e890cd922177cb75b10b
+  56228ea720d6e0973d8dd580eb973020c9315a678cedb814741c94cea21cd287
+  64586c2827c7aabdf4f017d82420104c4dc208332ebd35344062ae2dc59d9528
+  7f85c0a3223eafd4e61c55150705bd956788dfb8fc862be9a5f0f67ad21d29c9
 )
 # END wallpapers
 source=("mars::git+$url.git#commit=$_commit" "${_wallpaper_sources[@]}")
