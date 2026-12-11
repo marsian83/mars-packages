@@ -31,18 +31,29 @@ backup=(etc/xdg/xdg-desktop-portal/hyprland-portals.conf)
 install=mars-desktop.install
 # The install script lives in the Mars source; tools/build copies it from _commit next to this file
 _install_from=pkg/mars-desktop.install
-# Each theme's first wallpaper (theme/schemes' default_wallpaper, at its commit and sha256),
-# where mars-theme looks for it while no wallpaper is picked
-_wallpapers=(marsian83/mars-wallpapers/olympus-mons.jpg)
-source=("mars::git+$url.git#commit=$_commit"
-  "olympus-mons.jpg::https://raw.githubusercontent.com/marsian83/mars-wallpapers/c5a329513038d6c2bd958ca0d46b5ae365a6fa60/olympus-mons.jpg")
-sha256sums=("$_sum"
-  'a52758dac68c1dd8f59f0ff6469b04688e4cf555a83d6ebc780f11ccd6bd01de')
+# Each theme's first wallpaper (theme/schemes' default_wallpaper, at its commit and sha256) and
+# its depth map, where mars-theme looks for them while no wallpaper is picked
+# BEGIN wallpapers: written by tools/wallpapers from the themes at _commit
+_wallpapers=(
+  marsian83/mars-wallpapers/olympus-mons.jpg
+)
+_wallpaper_files=(
+  a52758dac68c1dd8-olympus-mons.jpg
+)
+_wallpaper_sources=(
+  "a52758dac68c1dd8-olympus-mons.jpg::https://raw.githubusercontent.com/marsian83/mars-wallpapers/c5a329513038d6c2bd958ca0d46b5ae365a6fa60/olympus-mons.jpg"
+)
+_wallpaper_sums=(
+  a52758dac68c1dd8f59f0ff6469b04688e4cf555a83d6ebc780f11ccd6bd01de
+)
+# END wallpapers
+source=("mars::git+$url.git#commit=$_commit" "${_wallpaper_sources[@]}")
+sha256sums=("$_sum" "${_wallpaper_sums[@]}")
 
 package() {
   make -C mars install-desktop PREFIX=/usr DESTDIR="$pkgdir"
-  local picture
-  for picture in "${_wallpapers[@]}"; do
-    install -Dm644 "${picture##*/}" "$pkgdir/usr/share/mars/wallpapers/$picture"
+  local i
+  for i in "${!_wallpapers[@]}"; do
+    install -Dm644 "${_wallpaper_files[i]}" "$pkgdir/usr/share/mars/wallpapers/${_wallpapers[i]}"
   done
 }

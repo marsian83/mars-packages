@@ -1,0 +1,97 @@
+#!/usr/bin/env python3
+# Writes mars-desktop's wallpapers from the themes of one Mars commit: each theme/schemes/*.toml
+# that names a default_wallpaper (owner/repo/path, at default_wallpaper_commit, with
+# default_wallpaper_sha256) gives its picture, and with default_wallpaper_depth_sha256 also its
+# depth map (the same stem + -depth.png beside it). Replaces the lines between the markers in
+# packages/mars-desktop/PKGBUILD. Run by tools/bump.
+#   tools/wallpapers GIT_DIR COMMIT
+import re
+import subprocess
+import sys
+import tomllib
+from pathlib import Path
+
+BEGIN = "# BEGIN wallpapers: written by tools/wallpapers from the themes at _commit\n"
+END = "# END wallpapers\n"
+HEX = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
+SEGMENT = r"[A-Za-z0-9][A-Za-z0-9._-]*"
+PATH = re.compile(rf"{SEGMENT}(/{SEGMENT})+\.[A-Za-z0-9]+")
+
+
+def die(message):
+    sys.exit(f"wallpapers: {message}")
+
+
+def git(git_dir, *args):
+    return subprocess.run(["git", "--git-dir", git_dir, *args], check=True, capture_output=True).stdout
+
+
+def pictures(git_dir, commit):
+    names = git(git_dir, "ls-tree", "--name-only", commit, "theme/schemes/").decode().split()
+    if not any(n.endswith(".toml") for n in names):
+        die(f"{commit} has no theme/schemes/*.toml")
+    found = {}
+    for name in sorted(n for n in names if n.endswith(".toml")):
+        scheme = tomllib.loads(git(git_dir, "show", f"{commit}:{name}").decode())
+        path = scheme.get("default_wallpaper")
+        if not path:
+            continue
+        at, sum_ = scheme.get("default_wallpaper_commit", ""), scheme.get("default_wallpaper_sha256", "")
+        if not all(isinstance(v, str) for v in (path, at, sum_)):
+            die(f"{name}: default_wallpaper, _commit and _sha256 are strings")
+        if not PATH.fullmatch(path) or ".." in path.split("/"):
+            die(f"{name}: default_wallpaper isn't owner/repo/path ({path})")
+        if len(at) != 40 or not HEX.fullmatch(at) or len(sum_) != 64 or not HEX.fullmatch(sum_):
+            die(f"{name}: default_wallpaper_commit or _sha256 isn't a full hex id")
+        files = [(path, sum_)]
+        depth = scheme.get("default_wallpaper_depth_sha256")
+        if depth is not None:
+            if not isinstance(depth, str) or len(depth) != 64 or not HEX.fullmatch(depth):
+                die(f"{name}: default_wallpaper_depth_sha256 isn't a sha256")
+            files.append((path.rsplit(".", 1)[0] + "-depth.png", depth))
+        for file, file_sum in files:
+            owner, repo, inside = file.split("/", 2)
+            url = f"https://raw.githubusercontent.com/{owner}/{repo}/{at}/{inside}"
+            if file in found and found[file] != (url, file_sum):
+                die(f"{name}: {file} named twice with different commits or sums")
+            found[file] = (url, file_sum)
+    return found
+
+
+def download_name(file, file_sum):
+    # makepkg keeps downloads by this name in SRCDEST between builds: the sum in it makes a
+    # picture changed at the same path a new download, not a cached file that fails its sum
+    return f"{file_sum[:16]}-{file.rsplit('/', 1)[-1]}"
+
+
+def block(found):
+    names = [download_name(f, s) for f, (_, s) in found.items()]
+    if len(set(names)) != len(names):
+        die("two default wallpapers share a download name")
+    lines = [BEGIN, "_wallpapers=(\n"]
+    lines += [f"  {f}\n" for f in found]
+    lines += [")\n", "_wallpaper_files=(\n"]
+    lines += [f"  {n}\n" for n in names]
+    lines += [")\n", "_wallpaper_sources=(\n"]
+    lines += [f'  "{n}::{url}"\n' for n, (url, _) in zip(names, found.values())]
+    lines += [")\n", "_wallpaper_sums=(\n"]
+    lines += [f"  {s}\n" for _, s in found.values()]
+    lines += [")\n", END]
+    return "".join(lines)
+
+
+def main():
+    if len(sys.argv) != 3:
+        sys.exit("usage: tools/wallpapers GIT_DIR COMMIT")
+    pkgbuild = Path(__file__).resolve().parent.parent / "packages/mars-desktop/PKGBUILD"
+    text = pkgbuild.read_text()
+    if text.count(BEGIN) != 1 or text.count(END) != 1 or text.index(BEGIN) > text.index(END):
+        die(f"{pkgbuild}: no single BEGIN/END wallpapers block")
+    head, rest = text.split(BEGIN)
+    tail = rest.split(END, 1)[1]
+    found = pictures(sys.argv[1], sys.argv[2])
+    pkgbuild.write_text(head + block(found) + tail)
+    print(f"wallpapers: {len(found)} files for mars-desktop")
+
+
+main()

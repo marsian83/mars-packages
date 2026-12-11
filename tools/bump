@@ -36,6 +36,9 @@ if [ "$(vercmp "$version" "$current")" -le 0 ]; then
   exit 1
 fi
 
+# mars-desktop's wallpapers, from the themes at the commit (before anything else is written)
+"$repo/tools/wallpapers" "$git_dir" "$commit"
+
 # The pins, from the Arch Linux Archive's databases of the mars-snapshot day
 day=$(snapshot_day "$repo")
 [ -n "$day" ] || { echo "bump: no YYYYMMDD pkgver in mars-snapshot" >&2; exit 1; }
