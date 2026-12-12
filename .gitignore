@@ -7,3 +7,4 @@
 /packages/mars-system/mars-system.install
 /packages/mars-desktop/mars-desktop.install
 /packages/mars-plymouth/mars-plymouth.install
+*.env

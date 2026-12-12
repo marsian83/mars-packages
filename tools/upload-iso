@@ -1,0 +1,109 @@
+#!/usr/bin/env bash
+# Publishes an installer ISO to the Cloudflare R2 bucket the website links to, with a
+# NAME.iso.sha256 beside it. GitHub release files stop at 2 GiB, so ISOs live there instead.
+# A published file is never replaced: both go up only if their name is free, and a name already
+# taken by other bytes stops the run. At the end the ISO is downloaded back from the bucket and
+# hashed, and the public link is checked to serve it.
+#   tools/upload-iso ISO
+# The credentials are read from ${MARS_R2_ENV:-~/.config/mars/r2.env}, a file outside any
+# repository and readable only by its owner:
+#   CF_R2_TOKEN=     an R2 API token with Object Read & Write on the bucket
+#   CF_ACCOUNT_ID=   the Cloudflare account the bucket is in
+#   R2_BUCKET=       the bucket
+#   R2_PUBLIC_URL=   the bucket's public address, e.g. https://dl.example.org; when empty, the
+#                    ISO goes up and the public check is left for a later run
+#   R2_ENDPOINT=     optional: the S3 address, for a bucket in a jurisdiction (ACCOUNT.eu.r2...)
+# R2's S3 key pair comes from the token: the key id is the token's id, the secret its SHA-256.
+# R2_ACCESS_KEY_ID= and R2_SECRET_ACCESS_KEY= may be given instead of CF_R2_TOKEN.
+set -euo pipefail
+here=$(dirname "$(realpath "$0")")
+. "$here/lib.sh"
+fail() { echo "upload-iso: $*" >&2; exit 1; }
+iso=$(realpath "${1:?usage: tools/upload-iso ISO}")
+[ -f "$iso" ] || fail "no $iso"
+name=$(basename "$iso")
+case $name in mars-*-x86_64.iso) ;; *) fail "$name is not a Mars ISO" ;; esac
+env_file=${MARS_R2_ENV:-$HOME/.config/mars/r2.env}
+[ -f "$env_file" ] || fail "no $env_file"
+[ "$(stat -c %u "$env_file")" = "$(id -u)" ] || fail "$env_file isn't yours"
+[ $(("0$(stat -c %a "$env_file")" & 077)) = 0 ] || fail "$env_file must be readable only by you"
+. "$env_file"
+: "${CF_ACCOUNT_ID:?missing in $env_file}"
+: "${R2_BUCKET:?missing in $env_file}" "${R2_PUBLIC_URL=}"
+
+token_id() {
+  local url answer
+  for url in "accounts/$CF_ACCOUNT_ID/tokens/verify" user/tokens/verify; do
+    answer=$(curl -sS -H @- "https://api.cloudflare.com/client/v4/$url" <<<"Authorization: Bearer $CF_R2_TOKEN") ||
+      fail "can't reach Cloudflare"
+    python3 -I -c 'import json,sys; r=json.loads(sys.argv[1]); r.get("success") or sys.exit(1); print(r["result"]["id"])' \
+      "$answer" 2>/dev/null && return 0
+  done
+  fail "Cloudflare doesn't accept the token"
+}
+unset AWS_SESSION_TOKEN AWS_SECURITY_TOKEN AWS_PROFILE AWS_DEFAULT_PROFILE AWS_CONFIG_FILE \
+  AWS_SHARED_CREDENTIALS_FILE AWS_CA_BUNDLE AWS_ENDPOINT_URL
+if [ -n "${R2_ACCESS_KEY_ID:-}" ] && [ -n "${R2_SECRET_ACCESS_KEY:-}" ]; then
+  AWS_ACCESS_KEY_ID=$R2_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY=$R2_SECRET_ACCESS_KEY
+else
+  : "${CF_R2_TOKEN:?missing in $env_file (or give R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY)}"
+  AWS_ACCESS_KEY_ID=$(token_id)
+  AWS_SECRET_ACCESS_KEY=$(printf %s "$CF_R2_TOKEN" | sha256sum | cut -d' ' -f1)
+fi
+unset CF_R2_TOKEN R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY
+export AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_DEFAULT_REGION=auto
+export AWS_CONFIG_FILE=/dev/null AWS_SHARED_CREDENTIALS_FILE=/dev/null
+export AWS_REQUEST_CHECKSUM_CALCULATION=when_required AWS_RESPONSE_CHECKSUM_VALIDATION=when_required
+endpoint=${R2_ENDPOINT:-https://$CF_ACCOUNT_ID.r2.cloudflarestorage.com}
+s3api() { aws --endpoint-url "$endpoint" s3api "$@"; }
+s3() { aws --endpoint-url "$endpoint" s3 "$@"; }
+
+# the size of KEY in the bucket, or nothing when the bucket has no KEY; any other error stops
+published_size() {
+  local out
+  if out=$(s3api head-object --bucket "$R2_BUCKET" --key "$1" --query ContentLength --output text 2>&1); then
+    echo "$out"
+  elif ! grep -q '(404)\|Not Found' <<<"$out"; then
+    fail "can't ask the bucket for $1: $out"
+  fi
+}
+# uploads FILE as KEY only if the bucket has no KEY yet
+put_new() {
+  s3api put-object --bucket "$R2_BUCKET" --key "$2" --body "$1" --content-type "$3" \
+    --if-none-match '*' --output text --query ETag >/dev/null ||
+    fail "$2 didn't go up (or was published meanwhile); run again"
+}
+
+size=$(stat -c %s "$iso")
+echo "upload-iso: hashing $name"
+digest=$(sha256 "$iso")
+sum=$(mktemp)
+trap 'rm -f "$sum" "$sum.got"' EXIT
+printf '%s  %s\n' "$digest" "$name" >"$sum"
+
+published=$(published_size "$name")
+if [ -z "$published" ]; then
+  echo "upload-iso: uploading $name ($size bytes)"
+  put_new "$iso" "$name" application/x-iso9660-image
+  published=$(published_size "$name")
+fi
+[ "$published" = "$size" ] || fail "$name is published with $published bytes, not $size"
+
+if [ -z "$(published_size "$name.sha256")" ]; then
+  put_new "$sum" "$name.sha256" text/plain
+fi
+s3api get-object --bucket "$R2_BUCKET" --key "$name.sha256" "$sum.got" >/dev/null
+cmp -s "$sum" "$sum.got" || fail "the published $name.sha256 names other bytes than $iso"
+
+echo "upload-iso: downloading $name back to check it"
+stored=$(s3 cp --no-progress "s3://$R2_BUCKET/$name" - | sha256sum | cut -d' ' -f1) || fail "can't download $name"
+[ "$stored" = "$digest" ] || fail "the bucket holds other bytes than $iso"
+
+[ -n "$R2_PUBLIC_URL" ] || { echo "upload-iso: no R2_PUBLIC_URL; run again once the bucket is public"; exit 0; }
+link=${R2_PUBLIC_URL%/}/$name
+served=$(curl -fsSIL "$link" | tr -d '\r' | awk 'tolower($1) == "content-length:" { n = $2 } END { print n }') ||
+  fail "can't reach $link"
+[ "$served" = "$size" ] || fail "$link serves $served bytes, not $size"
+curl -fsSL "$link.sha256" | cmp -s "$sum" - || fail "$link.sha256 doesn't serve the checksum"
+echo "$link"
+echo "$link.sha256"
