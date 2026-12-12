@@ -1,6 +1,6 @@
 # Stamped by tools/stamp from packages/mars-version.sh
 pkgname=mars
-pkgver=2026.12.11.10
+pkgver=2026.12.11.11
 pkgrel=1
 pkgdesc='Mars Linux: the whole desktop, and the Arch packages it uses'
 arch=(any)
