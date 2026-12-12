@@ -2,8 +2,8 @@
 # Publishes an installer ISO to the Cloudflare R2 bucket the website links to, with a
 # NAME.iso.sha256 beside it. GitHub release files stop at 2 GiB, so ISOs live there instead.
 # A published file is never replaced: both go up only if their name is free, and a name already
-# taken by other bytes stops the run. At the end the ISO is downloaded back from the bucket and
-# hashed, and the public link is checked to serve it.
+# taken by other bytes stops the run. At the end the ISO is downloaded back through its public
+# link and hashed.
 #   tools/upload-iso ISO
 # The credentials are read from ${MARS_R2_ENV:-~/.config/mars/r2.env}, a file outside any
 # repository and readable only by its owner:
@@ -56,7 +56,6 @@ export AWS_CONFIG_FILE=/dev/null AWS_SHARED_CREDENTIALS_FILE=/dev/null
 export AWS_REQUEST_CHECKSUM_CALCULATION=when_required AWS_RESPONSE_CHECKSUM_VALIDATION=when_required
 endpoint=${R2_ENDPOINT:-https://$CF_ACCOUNT_ID.r2.cloudflarestorage.com}
 s3api() { aws --endpoint-url "$endpoint" s3api "$@"; }
-s3() { aws --endpoint-url "$endpoint" s3 "$@"; }
 
 # the size of KEY in the bucket, or nothing when the bucket has no KEY; any other error stops
 published_size() {
@@ -95,15 +94,11 @@ fi
 s3api get-object --bucket "$R2_BUCKET" --key "$name.sha256" "$sum.got" >/dev/null
 cmp -s "$sum" "$sum.got" || fail "the published $name.sha256 names other bytes than $iso"
 
-echo "upload-iso: downloading $name back to check it"
-stored=$(s3 cp --no-progress "s3://$R2_BUCKET/$name" - | sha256sum | cut -d' ' -f1) || fail "can't download $name"
-[ "$stored" = "$digest" ] || fail "the bucket holds other bytes than $iso"
-
 [ -n "$R2_PUBLIC_URL" ] || { echo "upload-iso: no R2_PUBLIC_URL; run again once the bucket is public"; exit 0; }
 link=${R2_PUBLIC_URL%/}/$name
-served=$(curl -fsSIL "$link" | tr -d '\r' | awk 'tolower($1) == "content-length:" { n = $2 } END { print n }') ||
-  fail "can't reach $link"
-[ "$served" = "$size" ] || fail "$link serves $served bytes, not $size"
+echo "upload-iso: downloading $link back to check it"
+served=$(curl -fsSL "$link" | sha256sum | cut -d' ' -f1) || fail "can't download $link"
+[ "$served" = "$digest" ] || fail "$link serves other bytes than $iso"
 curl -fsSL "$link.sha256" | cmp -s "$sum" - || fail "$link.sha256 doesn't serve the checksum"
 echo "$link"
 echo "$link.sha256"
