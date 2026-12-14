@@ -1,0 +1,120 @@
+# Stamped by tools/stamp from packages/mars-version.sh
+pkgbase=mars-hw
+pkgname=(
+  mars-hw-asus-expertbook-b9406-panel
+  mars-hw-asus-expertbook-b9406-touchpad
+  mars-hw-asus-fa506ncg-backlight
+  mars-hw-asus-xe-dpcd-backlight
+  mars-hw-bluetooth-autosuspend
+  mars-hw-broadcom-wl
+  mars-hw-framework-16-keyboard
+  mars-hw-galaxybook
+  mars-hw-hp-zbook-ultra-g3a-panel
+  mars-hw-hp-zbook-ultra-g3a-resume
+  mars-hw-intel-wifi7-eht
+  mars-hw-nvidia-hybrid
+  mars-hw-nvidia-turing-power
+)
+pkgver=2026.12.11.11
+pkgrel=1
+_commit=43e202b6473bacd2c327c1241b941b9dc3ad5a85
+_sum=fa0f4f458e8185ba7c1e0f4a6bc35258c2cd90fc68d22e3ef12d7bce0fdd6c91
+pkgdesc="Mars Linux's hardware fixes: one package per machine family or chip, installed only where it matches"
+arch=(any)
+url='https://github.com/marsian83/mars'
+license=(GPL-3.0-or-later)
+depends=("mars-system=$pkgver")
+makedepends=(git python)
+source=("mars::git+$url.git#commit=$_commit")
+sha256sums=("$_sum")
+
+# One package_ function per fix in src/mars-hw/fixes, its pkgdesc the fix's own and its depends
+# the packages fixes/ID.toml lists (written here so .SRCINFO has them); mars-system's hooks set it
+# up once installed (the marker lib/mars/hw/fixes/ID). check() fails when pkgname and the fixes
+# differ, or a fix's depends and its toml.
+check() {
+  local listed fixes
+  listed=$(printf '%s\n' "${pkgname[@]#mars-hw-}" | sort)
+  fixes=$(make -s -C mars/src/mars-hw ids | sort)
+  [ "$listed" = "$fixes" ] || { echo "pkgname doesn't list src/mars-hw's fixes: $fixes" >&2; return 1; }
+  make -C mars/src/mars-hw check
+  local name id needs written
+  for name in "${pkgname[@]}"; do
+    id=${name#mars-hw-}
+    needs=$(python3 -I mars/root/etc/mars/hw --fixes mars/src/mars-hw/fixes deps "$id" | sort | tr '\n' ' ')
+    written=$(declare -f "package_$name" | sed -n 's/^ *depends+=(\(.*\));*$/\1/p' | tr ' ' '\n' | grep . | sort | tr '\n' ' ')
+    [ "$needs" = "$written" ] || { echo "package_$name depends on '$written', fixes/$id.toml lists '$needs'" >&2; return 1; }
+  done
+}
+
+_fix() {
+  local id=${pkgname#mars-hw-}
+  make -C "$srcdir/mars/src/mars-hw" install ID="$id" PREFIX=/usr DESTDIR="$pkgdir"
+}
+
+package_mars-hw-galaxybook() {
+  pkgdesc='Mars Linux hardware fix: Samsung Galaxy Book (firmware back after a hibernate, Fn+F5)'
+  _fix
+}
+
+package_mars-hw-nvidia-hybrid() {
+  pkgdesc='Mars hardware fix: an NVIDIA chip beside integrated graphics sleeps, Hyprland on the integrated card'
+  _fix
+}
+
+package_mars-hw-nvidia-turing-power() {
+  pkgdesc="Mars hardware fix: a laptop's Turing NVIDIA chip powers off when idle"
+  _fix
+}
+
+package_mars-hw-broadcom-wl() {
+  pkgdesc="Mars hardware fix: Broadcom's wl driver for Wi-Fi chips the kernel can't drive"
+  depends+=(broadcom-wl-dkms)
+  _fix
+}
+
+package_mars-hw-bluetooth-autosuspend() {
+  pkgdesc='Mars hardware fix: Bluetooth adapters that drop while idle kept awake'
+  _fix
+}
+
+package_mars-hw-framework-16-keyboard() {
+  pkgdesc='Mars Linux hardware fix: Framework Laptop 16 keyboard modules (lighting and keymap tools can reach them)'
+  depends+=(qmk-udev)
+  _fix
+}
+
+package_mars-hw-intel-wifi7-eht() {
+  pkgdesc='Mars Linux hardware fix: Wi-Fi 7 off on the Dell XPS 14/16 (2026) and ASUS ExpertBook B9406 (BE211 receive rate)'
+  _fix
+}
+
+package_mars-hw-asus-expertbook-b9406-panel() {
+  pkgdesc='Mars hardware fix: ASUS ExpertBook B9406 panel keeps updating (Panel Replay off)'
+  _fix
+}
+
+package_mars-hw-asus-expertbook-b9406-touchpad() {
+  pkgdesc='Mars hardware fix: ASUS ExpertBook B9406 touchpad moves the pointer'
+  _fix
+}
+
+package_mars-hw-asus-xe-dpcd-backlight() {
+  pkgdesc='Mars Linux hardware fix: ASUS ExpertBook B9406 and Zenbook UX5406AA backlight (DPCD, not PWM)'
+  _fix
+}
+
+package_mars-hw-asus-fa506ncg-backlight() {
+  pkgdesc='Mars Linux hardware fix: ASUS TUF Gaming A15 FA506NCG (brightness through the AMD driver)'
+  _fix
+}
+
+package_mars-hw-hp-zbook-ultra-g3a-panel() {
+  pkgdesc='Mars hardware fix: HP ZBook Ultra G3a 16 panel flicker under memory load'
+  _fix
+}
+
+package_mars-hw-hp-zbook-ultra-g3a-resume() {
+  pkgdesc='Mars hardware fix: HP ZBook Ultra G3a 16 on BIOS 01.01.07 resumes without an 80 s freeze'
+  _fix
+}
