@@ -120,6 +120,9 @@ for package in "${build_order[@]}"; do
   # what a Mars package's install script changed in the working copy would be in the next
   # build's copy too, so every build starts from root
   for copy in "$chroot"/*/; do [ "$copy" = "$chroot/root/" ] || drop_copy "$copy"; done
+  # This machine's resolv.conf is held over the copy's: mars-system's install script links it to
+  # resolved's, which doesn't run in there, and the build would find no host
   (cd "$dir" &&
-    PKGDEST=$out SRCDEST=$state/sources LOGDEST=$state makechrootpkg -c -r "$chroot" "${installs[@]}")
+    PKGDEST=$out SRCDEST=$state/sources LOGDEST=$state makechrootpkg -c -r "$chroot" \
+      -D "$(realpath /etc/resolv.conf):/etc/resolv.conf" "${installs[@]}")
 done
