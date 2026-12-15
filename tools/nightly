@@ -1,0 +1,173 @@
+#!/usr/bin/env bash
+# The night's build: when main of the Mars source or the recipes here have changed since the last
+# version, builds every package at it, tests them in VMs and hands them over for signing. Signs and publishes nothing:
+# tools/publish-nightly does, on the signing machine, which fetches the hand-over from here.
+#   tools/nightly [COMMIT]      COMMIT (default: main of the Mars source) must be on main
+# Runs in a clean clone of this repository's main that it alone uses. What it needs: what
+# tools/build needs, and for the VMs /dev/kvm, qemu-system-x86, edk2-ovmf, libisoburn and Arch's
+# cloud image at MARS_TEST_IMAGE.
+# MARS_TESTS names another tests/packages folder than the commit's, to try a change to the tests.
+# MARS_NIGHTLY (default ~/nightly) holds:
+#   handover/VERSION/     the packages that are new in this version, the changed files of this
+#                         repository (recipes.patch), and manifest.json, written last: a folder
+#                         without it isn't finished. The signing machine reads only these
+#   logs/VERSION/         the build's output and the two VM tests' (kept for the last 14)
+#   status.json           how the last run ended: nothing-new, ready or failed, and at what step
+set -euo pipefail
+repo=$(dirname "$(dirname "$(realpath "$0")")")
+. "$repo/tools/lib.sh"
+home=$(realpath -m "${MARS_NIGHTLY:-$HOME/nightly}")
+image=${MARS_TEST_IMAGE:-$home/image/arch.qcow2}
+published=${MARS_PUBLISHED:-https://github.com/marsian83/mars-packages/releases/download/mars}
+state=$(realpath -m "${MARS_PACKAGES_STATE:-${XDG_STATE_HOME:-$HOME/.local/state}/mars-packages}")
+mkdir -p "$home/handover" "$home/logs"
+exec 9>"$home/.lock"
+flock -n 9 || { echo "nightly: already running" >&2; exit 1; }
+
+step=start version= commit=
+status() { # RESULT
+  jq -n --arg result "$1" --arg step "$step" --arg version "$version" --arg commit "$commit" \
+    --arg time "$(date -Is)" '$ARGS.named' >"$home/status.json.new"
+  mv "$home/status.json.new" "$home/status.json"
+}
+scratch=$(mktemp -d /var/tmp/mars-nightly.XXXXXX)
+finish() {
+  local code=$?
+  [ -d "$scratch" ] && rm -rf "$scratch"
+  if [ "$code" != 0 ]; then
+    status failed
+    echo "nightly: failed at: $step" >&2
+  fi
+}
+trap finish EXIT
+say() { step=$1; printf '%s  %s\n' "$(date +%H:%M:%S)" "$1"; }
+
+say "reading what changed"
+[ -z "$(git -C "$repo" status --porcelain)" ] || { echo "nightly: $repo has changes of its own" >&2; exit 1; }
+mirror=$state/sources/mars
+[ -d "$mirror" ] || { mkdir -p "$state/sources"; git clone -q --mirror "$mars_url" "$mirror"; }
+git --git-dir="$mirror" fetch -q "$mars_url" '+refs/heads/main:refs/heads/main'
+commit=$(git --git-dir="$mirror" rev-parse --verify "${1:-refs/heads/main}^{commit}")
+git --git-dir="$mirror" merge-base --is-ancestor "$commit" refs/heads/main ||
+  { echo "nightly: $commit isn't on main" >&2; exit 1; }
+current=$(sed -n 's/^pkgver=//p' "$repo/packages/mars-version.sh")
+last=$(sed -n 's/^_commit=//p' "$repo/packages/mars-version.sh")
+recipes=$(git -C "$repo" rev-parse HEAD)
+# The recipes are as released when nothing under packages/ changed since that version's tag (a
+# version from before the tags counts as unchanged)
+recipes_moved=
+if git -C "$repo" rev-parse -q --verify "refs/tags/v$current" >/dev/null; then
+  git -C "$repo" diff --quiet "v$current" HEAD -- packages || recipes_moved=1
+fi
+if [ "$commit" = "$last" ] && [ -z "$recipes_moved" ]; then
+  echo "nothing has changed since $current"
+  status nothing-new
+  exit 0
+fi
+
+for manifest in "$home"/handover/*/manifest.json; do
+  [ -f "$manifest" ] && jq -e --arg commit "$commit" --arg recipes "$recipes" \
+    '.commit == $commit and .recipes == $recipes' "$manifest" >/dev/null || continue
+  echo "$(jq -r .version "$manifest") is already built at ${commit:0:12} and waits to be signed"
+  version=$(jq -r .version "$manifest")
+  status ready
+  exit 0
+done
+
+# today, or today.N when this day already has a version
+day=$(date +%Y.%m.%d)
+version=$day
+number=0
+while [ "$(vercmp "$version" "$current")" -le 0 ] || [ -e "$home/handover/$version" ]; do
+  number=$((number + 1))
+  [ "$number" -lt 100 ] || { echo "nightly: $current is later than today" >&2; exit 1; }
+  version=$day.$number
+done
+logs=$home/logs/$version
+mkdir -p "$logs"
+
+say "starting $version at ${commit:0:12}"
+trap 'finish; git -C "$repo" checkout -q -- . 2>/dev/null' EXIT
+git --git-dir="$mirror" config remote.origin.url "$mars_url"
+"$repo/tools/bump" "$commit" "$version" >"$logs/bump.log" 2>&1 || { tail -5 "$logs/bump.log" >&2; exit 1; }
+git -C "$repo" diff --binary >"$scratch/recipes.patch"
+
+# Packages whose version hasn't changed are the published files themselves, never a second build
+# of the same version: pacman tells two files of one version apart only by their checksums.
+say "fetching the published packages that stay as they are"
+out=$scratch/out
+mkdir -p "$out"
+curl -fsSL --retry 3 -o "$scratch/published.db" "$published/mars.db"
+declare -A published_sha=()
+listed=$(listing "$scratch/published.db")
+while read -r file sum _; do [ -z "$file" ] || published_sha[$file]=$sum; done <<<"$listed"
+build=()
+for folder in "${build_order[@]}"; do
+  names=$(cd "$repo/packages/$folder" && makepkg --packagelist | xargs -n1 basename | grep -v -- '-debug-')
+  missing=
+  for file in $names; do [ -n "${published_sha[$file]:-}" ] || missing=1; done
+  if [ -n "$missing" ]; then build+=("$folder"); continue; fi
+  for file in $names; do
+    curl -fsSL --retry 3 -o "$out/$file" "$published/$file"
+    [ "$(sha256 "$out/$file")" = "${published_sha[$file]}" ] || { echo "nightly: $file isn't the file mars.db lists" >&2; exit 1; }
+  done
+done
+
+say "building ${#build[@]} recipes"
+MARS_PACKAGES_OUT=$out "$repo/tools/build" "${build[@]}" >"$logs/build.log" 2>&1 ||
+  { grep -E '==> ERROR|^error|^build:' "$logs/build.log" | tail -5 >&2; exit 1; }
+
+# The repository the VMs install from: these packages, signed with a key made for this run
+say "making the test repository"
+testing=$scratch/mars
+mkdir -p "$testing"
+find "$out" -maxdepth 1 -name '*.pkg.tar.zst' ! -name '*-debug-*' -exec ln -t "$testing" {} +
+export GNUPGHOME=$scratch/gnupg
+mkdir -m 700 "$GNUPGHOME"
+gpg --batch --quiet --passphrase '' --quick-gen-key 'Mars nightly test' ed25519 sign 7d 2>/dev/null
+test_key=$(gpg --list-keys --with-colons | awk -F: '/^fpr/ { print $10; exit }')
+gpg --batch --armor --export "$test_key" >"$scratch/test-key.asc"
+for file in "$testing"/*.pkg.tar.zst; do
+  gpg --batch --local-user "$test_key" --detach-sign --no-armor --output "$file.sig" "$file"
+done
+repo-add --quiet --sign --key "$test_key" "$testing/mars.db.tar.zst" "$testing"/*.pkg.tar.zst >"$logs/repo-add.log" 2>&1
+gpgconf --kill all
+unset GNUPGHOME
+
+# The tests are the commit's own, so they know what that version ships
+tests=${MARS_TESTS:-$scratch/tests/packages}
+git --git-dir="$mirror" archive "$commit" tests/packages | tar -x -C "$scratch"
+vm_test() { # NAME [ARGS...]
+  local name=$1
+  shift
+  XDG_CACHE_HOME=$logs/$name PASSWORD=marstest REPO_KEY=$scratch/test-key.asc TMPDIR=/var/tmp \
+    MARS_KEYRING=$repo/packages/mars-keyring MARS_PUBLISHED=$published \
+    timeout 3h "$tests/run" "local:$image" "$testing" "$@" >"$logs/$name.log" 2>&1 ||
+    { grep -E '^FAIL' "$logs/$name.log" >&2; exit 1; }
+}
+say "testing a new install"
+vm_test new-install
+say "testing the update from what machines have today"
+vm_test update --update
+
+say "handing $version over"
+hand=$home/handover/$version
+rm -rf "$hand.part"
+mkdir "$hand.part"
+for file in "$testing"/*.pkg.tar.zst; do
+  [ -n "${published_sha[$(basename "$file")]:-}" ] || cp "$file" "$hand.part/"
+done
+cp "$scratch/recipes.patch" "$hand.part/"
+(cd "$hand.part" && sha256sum -- *) |
+  jq -Rn --arg version "$version" --arg commit "$commit" --arg recipes "$recipes" \
+    '{$version, $commit, $recipes, tests: {"new-install": "passed", update: "passed"},
+      files: [inputs | capture("^(?<sha256>[0-9a-f]{64})  (?<name>.+)$") | {(.name): .sha256}] | add}' \
+    >"$scratch/manifest.json"
+mv "$scratch/manifest.json" "$hand.part/manifest.json"
+mv "$hand.part" "$hand"
+status ready
+find "$home/handover" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort -V | head -n -3 |
+  while read -r old; do rm -rf "${home:?}/handover/$old"; done
+find "$home/logs" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort -V | head -n -14 |
+  while read -r old; do rm -rf "${home:?}/logs/$old"; done
+echo "Mars $version is ready to sign: $hand"

@@ -1,0 +1,98 @@
+#!/usr/bin/env bash
+# The signing machine's half of the night: fetches the newest version tools/nightly handed over,
+# checks it, signs it, publishes it to [mars-testing] and then, the same files, to [mars], and
+# pushes the recipes it was built with. Run again after a failure, it goes on where it stopped.
+#   tools/publish-nightly              fetch, check, sign, publish
+#   tools/publish-nightly --rehearse   everything but what leaves this machine: no upload, no push
+# Nothing the builder says is taken on trust: the commit must be on main of the Mars source, the
+# files must match the manifest, and the recipes may change nothing but what tools/bump changes.
+# What can't be checked here is whether the packages were built from that commit: whoever
+# controls the builder controls that.
+# Runs in a clean clone of this repository's main that it alone uses, with
+#   MARS_BUILDER       what rsync fetches the hand-overs from, such as mars@builder:
+#   MARS_SIGNING_KEY   the signing subkey's fingerprint (tools/add)
+#   MARS_REPOS         the folder with the mars and mars-testing repositories (default ~/repo)
+set -euo pipefail
+repo=$(dirname "$(dirname "$(realpath "$0")")")
+. "$repo/tools/lib.sh"
+builder=${MARS_BUILDER:?publish-nightly: set MARS_BUILDER}
+: "${MARS_SIGNING_KEY:?publish-nightly: set MARS_SIGNING_KEY}"
+repos=$(realpath -m "${MARS_REPOS:-$HOME/repo}")
+fetched=$(realpath -m "${MARS_FETCHED:-$HOME/fetched}")
+rehearse=
+case ${1:-} in
+  '') ;;
+  --rehearse) rehearse=1 ;;
+  *) echo "usage: tools/publish-nightly [--rehearse]" >&2; exit 2 ;;
+esac
+fail() { echo "publish-nightly: $*" >&2; exit 1; }
+mkdir -p "$repos" "$fetched"
+exec 9>"$fetched/.lock"
+flock -n 9 || fail "already running"
+
+git -C "$repo" checkout -q -- .
+[ -z "$(git -C "$repo" status --porcelain)" ] || fail "$repo has files of its own"
+git -C "$repo" pull -q --ff-only
+
+version=$(rsync --list-only --timeout=60 "$builder" | awk '$1 ~ /^d/ && $NF ~ /^[0-9]+(\.[0-9]+)+$/ { print $NF }' | sort -V | tail -1)
+[ -n "$version" ] || { echo "nothing handed over yet"; exit 0; }
+current=$(sed -n 's/^pkgver=//p' "$repo/packages/mars-version.sh")
+[ "$(vercmp "$version" "$current")" -gt 0 ] || { echo "$current is the newest version"; exit 0; }
+
+hand=$fetched/$version
+rsync -rt --delete --timeout=300 --max-size=2G "$builder$version/" "$hand/"
+manifest=$hand/manifest.json
+[ -f "$manifest" ] || { echo "$version isn't finished yet"; exit 0; }
+[ -z "$(find "$hand" -mindepth 1 ! -type f)" ] || fail "$version holds more than files"
+commit=$(jq -er '.commit | select(test("^[0-9a-f]{40}$"))' "$manifest") || fail "$version names no commit"
+[ "$(jq -r .version "$manifest")" = "$version" ] || fail "$version's manifest is for another version"
+jq -e '.tests == {"new-install": "passed", update: "passed"}' "$manifest" >/dev/null || fail "$version hasn't passed its tests"
+diff <(jq -r '.files | to_entries[] | "\(.value)  \(.key)"' "$manifest" | sort) \
+  <(cd "$hand" && find . -type f ! -name manifest.json -printf '%P\0' | xargs -0 sha256sum | sort) >/dev/null ||
+  fail "$version's files aren't what its manifest lists"
+
+on_main=$(gh api "repos/${MARS_GITHUB:-marsian83/mars}/compare/$commit...main" --jq .status)
+case $on_main in
+  identical | ahead) ;;
+  *) fail "${commit:0:12} isn't on main of the Mars source ($on_main)" ;;
+esac
+
+# The recipes: only the version file and the PKGBUILDs may change, and to this version
+[ "$(jq -r .recipes "$manifest")" = "$(git -C "$repo" rev-parse HEAD)" ] ||
+  fail "$version was built with other recipes than main has now: the next night builds it again"
+while IFS=$'\t' read -r _ _ path; do
+  [[ $path =~ ^packages/(mars-version\.sh|[a-z0-9-]+/PKGBUILD)$ ]] || fail "$version's recipes change $path"
+done < <(git -C "$repo" apply --numstat "$hand/recipes.patch")
+git -C "$repo" apply "$hand/recipes.patch"
+trap 'git -C "$repo" checkout -q -- .' EXIT
+grep -qx "pkgver=$version" "$repo/packages/mars-version.sh" && grep -qx "_commit=$commit" "$repo/packages/mars-version.sh" ||
+  fail "$version's recipes are for another version or commit"
+"$repo/tools/stamp" --check
+
+shopt -s nullglob
+packages=("$hand"/*.pkg.tar.zst)
+[ ${#packages[@]} -gt 0 ] || fail "$version has no packages"
+for package in "${packages[@]}"; do
+  found=$(bsdtar -xOf "$package" .PKGINFO | sed -n 's/^pkgver = //p')
+  # a package of another project (a font, the browser) has its own version
+  [[ $(basename "$package") != mars-"$version"-* ]] || main_package=$found
+done
+[ "${main_package:-}" = "$version-1" ] || fail "$version has no mars package of that version"
+
+"$repo/tools/add" "$repos/mars-testing" "${packages[@]}"
+[ -n "$rehearse" ] || "$repo/tools/upload" "$repos/mars-testing"
+promoted=()
+for package in "${packages[@]}"; do promoted+=("$repos/mars-testing/$(basename "$package")"); done
+"$repo/tools/add" "$repos/mars" "${promoted[@]}"
+if [ -n "$rehearse" ]; then
+  echo "rehearsed Mars $version: signed here, nothing uploaded or pushed"
+  exit 0
+fi
+"$repo/tools/upload" "$repos/mars"
+
+git -C "$repo" commit -qam "Mars $version, pinned to ${commit:0:8}"
+trap - EXIT
+git -C "$repo" tag "v$version"
+git -C "$repo" push -q --atomic origin HEAD:main "v$version"
+find "$fetched" -mindepth 1 -maxdepth 1 -type d ! -name "$version" -exec rm -rf {} +
+echo "Mars $version is published"

@@ -7,9 +7,8 @@ arch=(any)
 url='https://github.com/marsian83/mars'
 license=(GPL-3.0-or-later)
 # The Mars packages at this release, then the Arch packages of the Mars source's packages.txt at
-# _commit (less what only builds use: pkgconf, wayland-protocols, cmake, ninja, ccache,
-# hyprwayland-scanner, sccache, mold, rust, stow, jsoncpp). Its "optional:" and "gpu-*:" lines
-# are optdepends: the Store may remove the first, and the installer picks a GPU's.
+# _commit (tools/depends). Its "optional:" and "gpu-*:" lines are optdepends: the Store may
+# remove the first, and the installer picks a GPU's.
 depends=(
   "mars-desktop=$pkgver"
   "mars-gio-launch=$pkgver"
@@ -25,12 +24,12 @@ depends=(
   mars-keyring
   mars-mirrorlist
   mars-snapshot
-  otf-geist
+  # BEGIN packages.txt: written by tools/depends
   7zip
   accountsservice
+  adw-gtk-theme
   adwaita-cursors
   adwaita-fonts
-  adw-gtk-theme
   alsa-lib
   base-devel
   bat
@@ -41,7 +40,6 @@ depends=(
   cliphist
   curl
   dkms
-  dnsmasq
   eza
   ffmpeg
   foot
@@ -52,19 +50,18 @@ depends=(
   grim
   gst-plugin-libcamera
   gst-plugin-pipewire
+  gst-plugin-va
   gst-plugins-bad
   gst-plugins-base
   gst-plugins-good
-  gst-plugin-va
   gstreamer
-  gtk4
-  gtk4-layer-shell
   gtk-layer-shell
   gtk-update-icon-cache
+  gtk4
+  gtk4-layer-shell
   gvfs
   gvfs-mtp
   gvfs-smb
-  hostapd
   hypridle
   hyprland
   hyprpicker
@@ -73,7 +70,6 @@ depends=(
   jkqtplotter
   jq
   kernel-modules-hook
-  keychain
   kguiaddons
   kimageformats
   kwindowsystem
@@ -86,7 +82,6 @@ depends=(
   libqalculate
   libxkbcommon
   linux-firmware
-  mangohud
   mesa
   nftables
   noise-suppression-for-voice
@@ -95,6 +90,7 @@ depends=(
   noto-fonts-emoji
   onnxruntime-cpu
   opus
+  otf-geist
   otf-geist-mono-nerd
   pinentry
   pipewire-alsa
@@ -128,7 +124,6 @@ depends=(
   tesseract
   tesseract-data-eng
   tesseract-data-osd
-  tmux
   translate-shell
   ttf-nerd-fonts-symbols
   ttf-nerd-fonts-symbols-mono
@@ -138,7 +133,6 @@ depends=(
   v4l2loopback-dkms
   wayland
   wf-recorder
-  wgcf
   wireguard-tools
   wireless-regdb
   wireplumber
@@ -152,6 +146,7 @@ depends=(
   zbar
   zoxide
   zsh
+  # END packages.txt
 )
 optdepends=(
   "mars-camera: the camera daemon (Settings > Camera)"
@@ -171,4 +166,6 @@ optdepends=(
   'vulkan-intel: Intel graphics: Vulkan'
   'vulkan-nouveau: NVIDIA graphics: Vulkan'
   'vulkan-radeon: AMD graphics: Vulkan'
+  dnsmasq
+  hostapd
 )

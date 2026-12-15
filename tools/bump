@@ -38,6 +38,8 @@ fi
 
 # mars-desktop's wallpapers, from the themes at the commit (before anything else is written)
 "$repo/tools/wallpapers" "$git_dir" "$commit"
+# and the Arch packages the mars package needs, from packages.txt at the commit
+"$repo/tools/depends" "$git_dir" "$commit"
 
 # The pins, from the Arch Linux Archive's databases of the mars-snapshot day
 day=$(snapshot_day "$repo")

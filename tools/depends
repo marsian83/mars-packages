@@ -1,0 +1,87 @@
+#!/usr/bin/env python3
+# Writes the mars package's Arch dependencies from packages.txt at one Mars commit, between the
+# markers in packages/mars/PKGBUILD: everything Mars installs on every machine, less what only a
+# checkout uses (the "dev:" lines, and stow). An "optional:" or "gpu-*:" package that optdepends
+# doesn't have yet is added there without a description; one that is now a dependency leaves it.
+# Run by tools/bump.
+#   tools/depends GIT_DIR COMMIT
+import os
+import re
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+BEGIN = "  # BEGIN packages.txt: written by tools/depends\n"
+END = "  # END packages.txt\n"
+CHECKOUT_ONLY = {"stow"}
+OPTDEPENDS = re.compile(r"^optdepends=\(\n(.*?)^\)\n", re.S | re.M)
+GPU_LINE = re.compile(r"^gpu-[a-z]+:\s*(?:optional:\s*)?(.*)$", re.M)
+
+
+def die(message):
+    sys.exit(f"depends: {message}")
+
+
+def name_of(spec):
+    return re.split(r"[<>=:]", spec.strip().strip("'\""), maxsplit=1)[0]
+
+
+def main():
+    if len(sys.argv) != 3:
+        sys.exit("usage: tools/depends GIT_DIR COMMIT")
+    git_dir, commit = sys.argv[1:]
+
+    def shown(path):
+        command = ["git", f"--git-dir={git_dir}", "show", f"{commit}:{path}"]
+        return subprocess.run(command, check=True, capture_output=True, text=True).stdout
+
+    packages_txt = shown("packages.txt")
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+        (root / "root").mkdir()
+        (root / "packages.txt").write_text(packages_txt)
+        (root / "root/packages").write_text(shown("root/packages"))
+
+        def listed(which):
+            # no graphics chips under an empty sysroot: the gpu lines are left out
+            result = subprocess.run(
+                ["bash", str(root / "root/packages"), which],
+                env={**os.environ, "MARS_SYSROOT": f"{folder}/none"},
+                capture_output=True, text=True,
+            )
+            if result.returncode:
+                die(f"root/packages {which}: {result.stderr.strip()}")
+            return result.stdout.splitlines()
+
+        dev = {name_of(line) for line in listed("dev")} | CHECKOUT_ONLY
+        needed, optional = set(), set()
+        for line in listed("store"):
+            name, _, mark = line.partition(" ")
+            (optional if mark else needed).add(name)
+    needed -= dev
+    if len(needed) < 50:
+        die(f"only {len(needed)} packages in packages.txt at {commit}: not believable")
+    for line in GPU_LINE.findall(packages_txt):
+        if not line.startswith("gone:"):
+            optional.update(name_of(word) for word in line.split() if word != "aur:")
+
+    repo = Path(__file__).resolve().parent.parent
+    pkgbuild = repo / "packages/mars/PKGBUILD"
+    text = pkgbuild.read_text()
+    if text.count(BEGIN) != 1 or text.count(END) != 1:
+        die("packages/mars/PKGBUILD needs the BEGIN and END markers once each")
+    head, rest = text.split(BEGIN)
+    text = head + BEGIN + "".join(f"  {name}\n" for name in sorted(needed)) + END + rest.split(END)[1]
+
+    block = OPTDEPENDS.search(text)
+    if not block:
+        die("no optdepends in packages/mars/PKGBUILD")
+    kept = [line for line in block[1].splitlines(keepends=True) if name_of(line) not in needed]
+    have = {name_of(line) for line in kept}
+    kept += [f"  {name}\n" for name in sorted(optional - have)]
+    text = text[:block.start(1)] + "".join(kept) + text[block.end(1):]
+    pkgbuild.write_text(text)
+
+
+main()
