@@ -2,7 +2,9 @@
 # Publishes an installer ISO to the Cloudflare R2 bucket the website links to, with a
 # NAME.iso.sha256 beside it. GitHub release files stop at 2 GiB, so ISOs live there instead.
 # A published file is never replaced: both go up only if their name is free, and a name already
-# taken by other bytes stops the run. At the end the ISO is downloaded back through its public
+# taken by other bytes stops the run. NAME.iso.build.txt, which build-iso leaves beside the ISO, says
+# what the ISO is made of and goes up with it. First it is checked: it is the ISO's own, the
+# release's tag on GitHub names its commit, and [mars] serves its Mars packages. At the end the ISO is downloaded back through its public
 # link and hashed.
 #   tools/upload-iso ISO
 # The credentials are read from ${MARS_R2_ENV:-~/.config/mars/r2.env}, a file outside any
@@ -23,6 +25,25 @@ iso=$(realpath "${1:?usage: tools/upload-iso ISO}")
 [ -f "$iso" ] || fail "no $iso"
 name=$(basename "$iso")
 case $name in mars-*-x86_64.iso) ;; *) fail "$name is not a Mars ISO" ;; esac
+record=$iso.build.txt
+[ -f "$record" ] || fail "no $record (build-iso writes it beside the ISO)"
+bsdtar -xOf "$iso" mars/build.txt | cmp -s "$record" - || fail "$record is not the record on the ISO"
+release=$(sed -n 's/^release //p' "$record")
+commit=$(sed -n 's/^commit //p' "$record")
+[[ $release =~ ^[0-9]{4}(\.[0-9]+)+$ ]] || fail "$name is a test build (release '$release')"
+# an annotated tag's own line comes first, then the commit it names
+tagged=$(git ls-remote "$mars_url" "refs/tags/v$release" "refs/tags/v$release^{}" | tail -n1 | cut -f1) ||
+  fail "can't read the tags of $mars_url"
+[ "$tagged" = "$commit" ] || fail "v$release on GitHub is '${tagged:-no tag}', and $name was built from $commit"
+served_db=$(mktemp)
+trap 'rm -f "$served_db"' EXIT
+curl -fsSL -o "$served_db" https://github.com/marsian83/mars-packages/releases/download/mars/mars.db ||
+  fail "can't read [mars]'s database"
+served_packages=$(listing "$served_db") || fail "can't read [mars]'s database"
+unserved=$(awk 'NR == FNR { served[$3 " " $4] = 1; next }
+  $1 == "package" && $2 ~ /^mars(-|$)/ && !(($2 " " $3) in served) { print $2, $3 }' - "$record" <<<"$served_packages")
+[ -z "$unserved" ] || fail "[mars] doesn't serve what is on $name: $(paste -sd ' ' <<<"$unserved")"
+
 env_file=${MARS_R2_ENV:-$HOME/.config/mars/r2.env}
 [ -f "$env_file" ] || fail "no $env_file"
 [ "$(stat -c %u "$env_file")" = "$(id -u)" ] || fail "$env_file isn't yours"
@@ -77,7 +98,7 @@ size=$(stat -c %s "$iso")
 echo "upload-iso: hashing $name"
 digest=$(sha256 "$iso")
 sum=$(mktemp)
-trap 'rm -f "$sum" "$sum.got"' EXIT
+trap 'rm -f "$sum" "$sum.got" "$served_db"' EXIT
 printf '%s  %s\n' "$digest" "$name" >"$sum"
 
 published=$(published_size "$name")
@@ -88,11 +109,14 @@ if [ -z "$published" ]; then
 fi
 [ "$published" = "$size" ] || fail "$name is published with $published bytes, not $size"
 
-if [ -z "$(published_size "$name.sha256")" ]; then
-  put_new "$sum" "$name.sha256" text/plain
-fi
-s3api get-object --bucket "$R2_BUCKET" --key "$name.sha256" "$sum.got" >/dev/null
-cmp -s "$sum" "$sum.got" || fail "the published $name.sha256 names other bytes than $iso"
+# publishes FILE as KEY unless it is there, then reads it back
+publish_text() {
+  [ -n "$(published_size "$2")" ] || put_new "$1" "$2" text/plain
+  s3api get-object --bucket "$R2_BUCKET" --key "$2" "$sum.got" >/dev/null
+  cmp -s "$1" "$sum.got" || fail "the published $2 is not $1"
+}
+publish_text "$sum" "$name.sha256"
+publish_text "$record" "$name.build.txt"
 
 [ -n "$R2_PUBLIC_URL" ] || { echo "upload-iso: no R2_PUBLIC_URL; run again once the bucket is public"; exit 0; }
 link=${R2_PUBLIC_URL%/}/$name
@@ -102,3 +126,4 @@ served=$(curl -fsSL "$link" | sha256sum | cut -d' ' -f1) || fail "can't download
 curl -fsSL "$link.sha256" | cmp -s "$sum" - || fail "$link.sha256 doesn't serve the checksum"
 echo "$link"
 echo "$link.sha256"
+echo "$link.build.txt"
