@@ -4,7 +4,8 @@
 # pushes the recipes it was built with. Run again after a failure, it goes on where it stopped.
 #   tools/publish-nightly              fetch, check, sign, publish
 #   tools/publish-nightly --rehearse   everything but what leaves this machine: no upload, no push
-# Nothing the builder says is taken on trust: the commit must be on main of the Mars source, the
+# Nothing the builder says is taken on trust: the commit must be on main of the Mars source and have
+# the version's tag, the
 # files must match the manifest, and the recipes may change nothing but what tools/bump changes.
 # What can't be checked here is whether the packages were built from that commit: whoever
 # controls the builder controls that.
@@ -56,6 +57,8 @@ case $on_main in
   identical | ahead) ;;
   *) fail "${commit:0:12} isn't on main of the Mars source ($on_main)" ;;
 esac
+tagged=$(gh api "repos/${MARS_GITHUB:-marsian83/mars}/commits/v$version" --jq .sha) || fail "the Mars source has no tag v$version"
+[ "$tagged" = "$commit" ] || fail "v$version is tagged on ${tagged:0:12}, not ${commit:0:12}"
 
 # The recipes: only the version file and the PKGBUILDs may change, and to this version
 [ "$(jq -r .recipes "$manifest")" = "$(git -C "$repo" rev-parse HEAD)" ] ||
