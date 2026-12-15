@@ -1,0 +1,86 @@
+diff --git a/libfprint/drivers/egismoc/egismoc.c b/libfprint/drivers/egismoc/egismoc.c
+index 446a284..0d9d18a 100644
+--- a/libfprint/drivers/egismoc/egismoc.c
++++ b/libfprint/drivers/egismoc/egismoc.c
+@@ -45,7 +45,6 @@ struct _FpiDeviceEgisMoc
+   GPtrArray      *enrolled_ids;
+   GBytes         *enrollment_nonce;
+   gint            max_enroll_stages;
+-  gint64          wait_finger_start;
+   GCancellable   *interrupt_cancellable;
+   gboolean        dev_init_done;
+ };
+@@ -405,28 +404,20 @@ egismoc_wait_finger_run_state (FpiSsm   *ssm,
+   switch (fpi_ssm_get_cur_state (ssm))
+     {
+     case WAIT_FINGER_NOT_ON_SENSOR:
+-      if (self->wait_finger_start + EGISMOC_FINGER_ON_SENSOR_TIMEOUT_USEC > g_get_monotonic_time ())
+-        {
+-          transfer = fpi_usb_transfer_new (device);
+-          fpi_usb_transfer_fill_interrupt (transfer, EGISMOC_EP_CMD_INTERRUPT_IN,
+-                                           EGISMOC_USB_INTERRUPT_IN_RECV_LENGTH);
+-
+-          transfer->ssm = ssm;
+-          /* Interrupt on this device always returns 1 byte short; this is expected */
+-          transfer->short_is_error = FALSE;
+-
+-          fpi_usb_transfer_submit (g_steal_pointer (&transfer),
+-                                   EGISMOC_USB_INTERRUPT_TIMEOUT,
+-                                   self->interrupt_cancellable,
+-                                   egismoc_finger_on_sensor_cb,
+-                                   NULL);
+-        }
+-      else
+-        {
+-          fpi_ssm_mark_failed (ssm, fpi_device_error_new_msg (FP_DEVICE_ERROR_GENERAL,
+-                                                              "Timed out trying to detect "
+-                                                              "finger on sensor"));
+-        }
++      transfer = fpi_usb_transfer_new (device);
++      fpi_usb_transfer_fill_interrupt (transfer, EGISMOC_EP_CMD_INTERRUPT_IN,
++                                       EGISMOC_USB_INTERRUPT_IN_RECV_LENGTH);
++
++      transfer->ssm = ssm;
++      /* Interrupt on this device always returns 1 byte short; this is expected */
++      transfer->short_is_error = FALSE;
++
++      /* Wait until a finger arrives or the action is cancelled */
++      fpi_usb_transfer_submit (g_steal_pointer (&transfer),
++                               0,
++                               self->interrupt_cancellable,
++                               egismoc_finger_on_sensor_cb,
++                               NULL);
+       break;
+ 
+     case WAIT_FINGER_ON_SENSOR:
+@@ -440,11 +431,8 @@ egismoc_wait_finger_on_sensor (FpiSsm   *parent_ssm,
+                                FpDevice *device)
+ {
+   fp_dbg ("Wait for finger on sensor");
+-  FpiDeviceEgisMoc *self = FPI_DEVICE_EGISMOC (device);
+   FpiSsm *wait_finger_ssm;
+ 
+-  self->wait_finger_start = g_get_monotonic_time ();
+-
+   fpi_device_report_finger_status (device, FP_FINGER_STATUS_NEEDED);
+ 
+   wait_finger_ssm = fpi_ssm_new (device, egismoc_wait_finger_run_state,
+diff --git a/libfprint/drivers/egismoc/egismoc.h b/libfprint/drivers/egismoc/egismoc.h
+index 0b2f85a..9460f66 100644
+--- a/libfprint/drivers/egismoc/egismoc.h
++++ b/libfprint/drivers/egismoc/egismoc.h
+@@ -43,14 +43,12 @@ G_DECLARE_FINAL_TYPE (FpiDeviceEgisMoc, fpi_device_egismoc, FPI, DEVICE_EGISMOC,
+ #define EGISMOC_USB_CONTROL_TIMEOUT 5000
+ #define EGISMOC_USB_SEND_TIMEOUT 5000
+ #define EGISMOC_USB_RECV_TIMEOUT 5000
+-#define EGISMOC_USB_INTERRUPT_TIMEOUT 60000
+ 
+ #define EGISMOC_USB_IN_RECV_LENGTH 4096
+ #define EGISMOC_USB_INTERRUPT_IN_RECV_LENGTH 64
+ 
+ #define EGISMOC_MAX_ENROLL_STAGES_DEFAULT 10
+ #define EGISMOC_MAX_ENROLL_NUM 10
+-#define EGISMOC_FINGER_ON_SENSOR_TIMEOUT_USEC (30 * G_USEC_PER_SEC)
+ 
+ #define EGISMOC_CONNECT_RESPONSE_PREFIX_SIZE 15
+ #define EGISMOC_IDENTIFY_RESPONSE_PREFIX_SIZE 14

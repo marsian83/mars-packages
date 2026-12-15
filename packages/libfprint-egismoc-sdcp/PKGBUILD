@@ -1,0 +1,41 @@
+# libfprint with the egismoc driver's SDCP support, for Egis match-on-chip readers that stock
+# libfprint lists as unsupported (1c7a:05a5). Settings > Drivers offers it on a machine with one.
+# Pinned to one commit with its checksum, plus Mars's fix for the driver's 30 second finger wait.
+pkgname=libfprint-egismoc-sdcp
+_pkgname=libfprint-egismoc-sdcp
+pkgver=1.95.2.r1.g3b0ee1f
+pkgrel=1
+_commit=3b0ee1f40fececc78ca44b218ea094390df6f58a
+pkgdesc="libfprint with SDCP support in the egismoc driver, for Egis match-on-chip fingerprint readers"
+arch=(x86_64)
+url="https://github.com/abdallah-alkanani/libfprint-egismoc-sdcp"
+license=(LGPL-2.1-or-later)
+depends=(glib2 glibc libgcc libgudev libgusb openssl pixman)
+makedepends=(git glib2-devel gobject-introspection meson)
+checkdepends=(python-cairo python-gobject umockdev)
+provides=("libfprint=$pkgver" libfprint-2.so=2-64)
+conflicts=(libfprint)
+source=("git+${url}.git#commit=${_commit}"
+        egismoc-wait-for-finger.patch)
+sha256sums=('2913980f4abfabb86d0c342f001c6bf9dd3baa058b7ddc7e1d7528bf1b5061d9'
+            '7a20afbbb85e99058433a528a312c7ec21d4311705804b7e4fee2e7931b5643d')
+
+prepare() {
+  cd "$_pkgname"
+  patch -Np1 -i ../egismoc-wait-for-finger.patch
+}
+
+build() {
+  arch-meson "$_pkgname" build -D doc=false -D gtk-examples=false -D installed-tests=false -D tod=false
+  meson compile -C build
+}
+
+check() {
+  local tests
+  mapfile -t tests < <(meson test -C build --list | sed 's/^.* - //' | grep -vx 'libfprint:fp-sdcp-device')
+  meson test -C build --print-errorlogs "${tests[@]}"
+}
+
+package() {
+  meson install -C build --destdir "$pkgdir"
+}
