@@ -35,9 +35,10 @@ day=$(snapshot_day "$repo")
 [ -n "$day" ] || { echo "build: no YYYYMMDD pkgver in mars-snapshot" >&2; exit 1; }
 
 pacman_conf=$state/pacman.conf
-mkdir -p "$state" "$state/sources" "$out"
+mkdir -p "$state" "$state/sources" "$state/hooks" "$out"
+# pacman runs the host's /etc/pacman.d/hooks on the chroot too; an empty HookDir keeps them out
 {
-  printf '[options]\nArchitecture = x86_64\nSigLevel = Required DatabaseOptional\nLocalFileSigLevel = Optional\n'
+  printf '[options]\nArchitecture = x86_64\nSigLevel = Required DatabaseOptional\nLocalFileSigLevel = Optional\nHookDir = %s/\n' "$state/hooks"
   for arch_repo in core extra; do
     printf '\n[%s]\nServer = https://archive.archlinux.org/repos/%s/$repo/os/$arch\n' "$arch_repo" "$day"
   done
