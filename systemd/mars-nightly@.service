@@ -1,0 +1,16 @@
+# The build machine's half of the night (tools/nightly), as the account the instance names, in
+# its clone of this repository at ~/nightly/recipes
+[Unit]
+Description=Build and test tonight's Mars packages
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=%i
+WorkingDirectory=~
+EnvironmentFile=-/etc/mars-nightly.conf
+ExecStartPre=/usr/bin/git -C nightly/recipes pull -q --ff-only
+ExecStart=/usr/bin/env bash nightly/recipes/tools/nightly
+TimeoutStartSec=8h
+Nice=10

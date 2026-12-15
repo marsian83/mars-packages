@@ -1,0 +1,19 @@
+# The signing machine's half of the night (tools/publish-nightly), as the account the instance
+# names, in its clone of this repository at ~/recipes. /etc/mars-publish.conf sets MARS_BUILDER
+# and MARS_SIGNING_KEY
+[Unit]
+Description=Sign and publish tonight's Mars packages
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=%i
+WorkingDirectory=~
+EnvironmentFile=/etc/mars-publish.conf
+ExecStart=/usr/bin/env bash recipes/tools/publish-nightly
+TimeoutStartSec=3h
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=%S/%i
+PrivateTmp=yes

@@ -1,0 +1,11 @@
+# The build takes as long as it takes, so this looks every half hour; a look with nothing new
+# takes a second
+[Unit]
+Description=Sign and publish tonight's Mars packages
+
+[Timer]
+OnCalendar=*:0/30
+RandomizedDelaySec=60
+
+[Install]
+WantedBy=timers.target
