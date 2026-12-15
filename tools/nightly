@@ -44,6 +44,10 @@ say() { step=$1; printf '%s  %s\n' "$(date +%H:%M:%S)" "$1"; }
 
 say "reading what changed"
 [ -z "$(git -C "$repo" status --porcelain)" ] || { echo "nightly: $repo has changes of its own" >&2; exit 1; }
+# an insteadOf in git's settings would have this read another copy of the source, and say for ever
+# that nothing changed
+[ "$(git ls-remote --get-url "$mars_url")" = "$mars_url" ] ||
+  { echo "nightly: git's settings here send $mars_url somewhere else" >&2; exit 1; }
 mirror=$state/sources/mars
 [ -d "$mirror" ] || { mkdir -p "$state/sources"; git clone -q --mirror "$mars_url" "$mirror"; }
 git --git-dir="$mirror" fetch -q "$mars_url" '+refs/heads/main:refs/heads/main'
