@@ -102,6 +102,7 @@ say "fetching the published packages that stay as they are"
 out=$scratch/out
 mkdir -p "$out"
 curl -fsSL --retry 3 -o "$scratch/published.db" "$published/mars.db"
+fetch_install_scripts "$repo" "$state" "$commit"
 declare -A published_sha=()
 listed=$(listing "$scratch/published.db")
 while read -r file sum _; do [ -z "$file" ] || published_sha[$file]=$sum; done <<<"$listed"

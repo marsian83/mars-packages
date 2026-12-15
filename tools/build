@@ -77,16 +77,7 @@ for pin in "${pins[@]}"; do
   fi
 done
 
-# An install script the Mars source keeps (_install_from=PATH in a PKGBUILD) is copied from the
-# pinned commit next to its PKGBUILD, where makepkg looks for it
-for folder in "${build_order[@]}"; do
-  install_from=$(sed -n 's/^_install_from=//p' "$repo/packages/$folder/PKGBUILD")
-  [ -n "$install_from" ] || continue
-  mirror=$state/sources/mars
-  [ -d "$mirror" ] || git clone --mirror "$mars_url" "$mirror"
-  git --git-dir="$mirror" cat-file -e "$_commit^{commit}" 2>/dev/null || git --git-dir="$mirror" fetch --all -p
-  git --git-dir="$mirror" show "$_commit:$install_from" >"$repo/packages/$folder/$folder.install"
-done
+fetch_install_scripts "$repo" "$state" "$_commit"
 
 # Each package's names, version, arch and Mars dependencies, from its .SRCINFO
 declare -A folder_of=() version_of=() needs=()

@@ -70,3 +70,17 @@ stamped() {
     match($0, /^[A-Za-z_][A-Za-z0-9_]*=/) && (substr($0, 1, RLENGTH - 1) in val) { print substr($0, 1, RLENGTH) val[substr($0, 1, RLENGTH - 1)]; next }
     { print }' "$1" "$2"
 }
+
+# fetch_install_scripts REPO STATE COMMIT: an install script the Mars source keeps
+# (_install_from=PATH in a PKGBUILD) is copied from the commit next to its PKGBUILD, where makepkg
+# looks for it, even only to print the package's name
+fetch_install_scripts() {
+  local folder install_from mirror=$2/sources/mars
+  for folder in "${build_order[@]}"; do
+    install_from=$(sed -n 's/^_install_from=//p' "$1/packages/$folder/PKGBUILD")
+    [ -n "$install_from" ] || continue
+    [ -d "$mirror" ] || git clone --mirror "$mars_url" "$mirror"
+    git --git-dir="$mirror" cat-file -e "$3^{commit}" 2>/dev/null || git --git-dir="$mirror" fetch --all -p
+    git --git-dir="$mirror" show "$3:$install_from" >"$1/packages/$folder/$folder.install"
+  done
+}
