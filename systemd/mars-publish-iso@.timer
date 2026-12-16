@@ -1,0 +1,10 @@
+# Looks every half hour for an ISO the build machine handed over
+[Unit]
+Description=Publish the ISO of the newest Mars release
+
+[Timer]
+OnCalendar=*:10/30
+RandomizedDelaySec=60
+
+[Install]
+WantedBy=timers.target

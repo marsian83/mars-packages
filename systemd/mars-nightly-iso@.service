@@ -1,0 +1,16 @@
+# The build machine's ISO (tools/nightly-iso), as the account the instance names, in its own clone
+# of this repository at ~/nightly-iso/recipes
+[Unit]
+Description=Build and test the ISO of the newest Mars release
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=%i
+WorkingDirectory=~
+EnvironmentFile=/etc/mars-nightly-iso.conf
+ExecStartPre=/usr/bin/git -C nightly-iso/recipes pull -q --ff-only
+ExecStart=/usr/bin/env bash nightly-iso/recipes/tools/nightly-iso
+TimeoutStartSec=8h
+Nice=10

@@ -1,0 +1,11 @@
+# The ISO is made once the packages are published, whenever that is, so this looks every half
+# hour; a look with nothing new takes seconds
+[Unit]
+Description=Build and test the ISO of the newest Mars release
+
+[Timer]
+OnCalendar=*:15/30
+RandomizedDelaySec=60
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,18 @@
+# The signing machine's half of the night's ISO (tools/publish-iso), beside mars-publish@ and with
+# its settings. The bucket's credentials are in ~/.config/mars/r2.env (tools/r2.sh)
+[Unit]
+Description=Publish the ISO of the newest Mars release
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=%i
+WorkingDirectory=~
+EnvironmentFile=/etc/mars-publish.conf
+ExecStart=/usr/bin/env bash recipes/tools/publish-iso
+TimeoutStartSec=4h
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=%S/%i
+PrivateTmp=yes

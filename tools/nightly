@@ -28,7 +28,8 @@ published=${MARS_PUBLISHED:-https://github.com/marsian83/mars-packages/releases/
 state=$(realpath -m "${MARS_PACKAGES_STATE:-${XDG_STATE_HOME:-$HOME/.local/state}/mars-packages}")
 mkdir -p "$home/handover" "$home/logs"
 exec 9>"$home/.lock"
-flock -n 9 || { echo "nightly: already running" >&2; exit 1; }
+# tools/nightly-iso holds it too: the machine has the memory for one build's VMs at a time
+flock -w 21600 9 || { echo "nightly: another build has been running for 6 hours" >&2; exit 1; }
 
 step=start version= commit= arch= arch_failed=
 status() { # RESULT
@@ -224,7 +225,7 @@ mv "$scratch/manifest.json" "$hand.part/manifest.json"
 rm -rf "$hand"
 mv "$hand.part" "$hand"
 status ready
-find "$home/handover" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort -V | head -n -3 |
+find "$home/handover" -mindepth 1 -maxdepth 1 -type d -name '[0-9]*' -printf '%f\n' | sort -V | head -n -3 |
   while read -r old; do rm -rf "${home:?}/handover/$old"; done
 find "$home/logs" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort -V | head -n -14 |
   while read -r old; do rm -rf "${home:?}/logs/$old"; done

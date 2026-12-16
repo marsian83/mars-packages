@@ -1,0 +1,91 @@
+#!/usr/bin/env bash
+# The signing machine's half of the night's ISO: fetches what tools/nightly-iso handed over, checks
+# it, publishes it with tools/upload-iso and then makes it the one the website offers. Run again
+# after a failure, it goes on where it stopped.
+#   tools/publish-iso              fetch, check, publish
+#   tools/publish-iso --rehearse   fetch and check only
+# latest.json in the bucket names the ISO people get ({version, file, sha256, size}); the website's
+# /download reads it. It is the one file there that is replaced, and it is written last, once the
+# ISO has been downloaded back and hashed. Then the ISOs older than the newest few are deleted.
+# Uses MARS_BUILDER and MARS_FETCHED as tools/publish-nightly does, and tools/r2.sh's bucket.
+set -euo pipefail
+here=$(dirname "$(realpath "$0")")
+. "$here/lib.sh"
+fail() { echo "publish-iso: $*" >&2; exit 1; }
+builder=${MARS_BUILDER:?publish-iso: set MARS_BUILDER}
+fetched=$(realpath -m "${MARS_FETCHED:-$HOME/fetched}")/iso
+keep=5
+rehearse=
+case ${1:-} in
+  '') ;;
+  --rehearse) rehearse=1 ;;
+  *) echo "usage: tools/publish-iso [--rehearse]" >&2; exit 2 ;;
+esac
+mkdir -p "$fetched"
+exec 9>"$fetched/.lock"
+flock -n 9 || fail "already running"
+scratch=$(mktemp -d)
+trap 'rm -rf "$scratch"' EXIT
+
+version=$(rsync --list-only --timeout=60 "${builder}iso/" | awk '$1 ~ /^d/ && $NF ~ /^[0-9]+(\.[0-9]+)+$/ { print $NF }' | sort -V | tail -1)
+[ -n "$version" ] || { echo "no ISO handed over yet"; exit 0; }
+
+latest=
+if [ -z "$rehearse" ]; then
+  . "$here/r2.sh"
+  : "${R2_PUBLIC_URL:?missing in $env_file}"
+  if [ -n "$(published_size latest.json)" ]; then
+    s3api get-object --bucket "$R2_BUCKET" --key latest.json "$scratch/latest.json" >/dev/null
+    latest=$(jq -er .version "$scratch/latest.json") || fail "the published latest.json names no version"
+  fi
+  if [ -n "$latest" ] && [ "$(vercmp "$version" "$latest")" -le 0 ]; then
+    echo "the ISO of $latest is the newest"
+    exit 0
+  fi
+fi
+
+# The ISO holds the packages [mars] served when it was built. Once a newer release is out, that
+# release's ISO is on its way and this one is passed over
+curl -fsSL --retry 3 -o "$scratch/mars.db" https://github.com/marsian83/mars-packages/releases/download/mars/mars.db
+served=$(listing "$scratch/mars.db")
+current=$(awk '$3 == "mars" { sub(/-[^-]*$/, "", $4); print $4 }' <<<"$served")
+[ "$version" = "$current" ] || { echo "[mars] serves $current: the ISO of $version is passed over"; exit 0; }
+
+hand=$fetched/$version
+rsync -rt --delete --partial --timeout=300 --max-size=4G "${builder}iso/$version/" "$hand/"
+manifest=$hand/manifest.json
+[ -f "$manifest" ] || { echo "the ISO of $version isn't finished yet"; exit 0; }
+name=$(jq -er .iso "$manifest") || fail "$version names no ISO"
+[[ $name =~ ^mars-${version//./\\.}-[0-9a-f]{12}-x86_64\.iso$ ]] || fail "$name isn't an ISO of $version"
+[ "$(cd "$hand" && find . -mindepth 1 -printf '%y %P\n' | sort)" = "$(printf 'f %s\n' manifest.json "$name" "$name.build.txt" | sort)" ] ||
+  fail "$version holds other files than its ISO, build.txt and manifest"
+[ "$(jq -r .version "$manifest")" = "$version" ] || fail "$version's manifest is for another version"
+jq -e '.passed == ["blank-whole", "release-secure-boot-text"]' "$manifest" >/dev/null || fail "$version's ISO hasn't passed its tests"
+digest=$(sha256 "$hand/$name")
+[ "$digest" = "$(jq -r .sha256 "$manifest")" ] || fail "$name isn't the file its manifest lists"
+if [ -n "$rehearse" ]; then
+  echo "rehearsed the ISO of $version: fetched and checked, nothing uploaded"
+  exit 0
+fi
+
+"$here/upload-iso" "$hand/$name"
+
+jq -n --arg version "$version" --arg file "$name" --arg sha256 "$digest" \
+  --argjson size "$(stat -c %s "$hand/$name")" '$ARGS.named' >"$scratch/latest.json"
+s3api put-object --bucket "$R2_BUCKET" --key latest.json --body "$scratch/latest.json" \
+  --content-type application/json --cache-control no-cache >/dev/null
+curl -fsSL "${R2_PUBLIC_URL%/}/latest.json" | cmp -s "$scratch/latest.json" - ||
+  fail "latest.json went up, but its public link serves another one"
+rm -rf "$hand"
+echo "the ISO of Mars $version is published"
+
+s3api list-objects-v2 --bucket "$R2_BUCKET" --prefix mars- --query 'Contents[].Key' --output json |
+  jq -r '.[]? | select(test("^mars-[0-9]{4}([.][0-9]+)+(-[0-9a-f]{12})?-x86_64[.]iso$"))' | sort -V >"$scratch/isos"
+grep -qxF "$name" "$scratch/isos" || fail "the bucket's list lacks $name: no old ISO deleted"
+head -n -"$keep" "$scratch/isos" | while read -r old; do
+  [ "$old" != "$name" ] || continue
+  for key in "$old" "$old.sha256" "$old.build.txt"; do
+    s3api delete-object --bucket "$R2_BUCKET" --key "$key" >/dev/null
+  done
+  echo "deleted $old"
+done

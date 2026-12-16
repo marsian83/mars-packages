@@ -1,0 +1,138 @@
+#!/usr/bin/env bash
+# The night's ISO: once [mars] serves a new release, builds that release's installer ISO, installs
+# it in VMs and hands it over. Uploads nothing: tools/publish-iso does, on the signing machine.
+#   tools/nightly-iso
+# Runs after the packages are published, since the ISO is made of what [mars] serves, and so has
+# the same day of Arch. A release that fails is tried again the next day, not at the next run.
+# Runs as an account that may use sudo (the build's three steps are root's), in a clone of this
+# repository's main of its own. It needs what src/mars-iso and src/mars-installer/vmtest in the
+# Mars source need, and:
+#   MARS_ISO_KEYS      the folder with release.key, mok.key and mok.crt (default
+#                      ~/.config/mars/release)
+#   MARS_HANDOVER      tools/nightly's handover folder; its iso/ must be this account's. The ISO
+#                      goes to iso/VERSION/ with its build.txt and manifest.json, written last
+#   MARS_BUILD_LOCK    tools/nightly's lock file, so the two never build at once
+#   MARS_VMTEST_RUN    another vmtest/run than the release's, to try a change to the tests
+# MARS_NIGHTLY_ISO (default ~/nightly-iso) holds the build, logs/VERSION/ and status.json.
+set -euo pipefail
+repo=$(dirname "$(dirname "$(realpath "$0")")")
+. "$repo/tools/lib.sh"
+fail() { echo "nightly-iso: $*" >&2; exit 1; }
+: "${MARS_HANDOVER:?nightly-iso: set MARS_HANDOVER}" "${MARS_BUILD_LOCK:?nightly-iso: set MARS_BUILD_LOCK}"
+home=$(realpath -m "${MARS_NIGHTLY_ISO:-$HOME/nightly-iso}")
+keys=$(realpath -m "${MARS_ISO_KEYS:-$HOME/.config/mars/release}")
+handover=$(realpath -m "$MARS_HANDOVER")/iso
+published=${MARS_PUBLISHED:-https://github.com/marsian83/mars-packages/releases/download/mars}
+# one install through the engine, and one as a person does it: Secure Boot on, from the firmware
+# to the installed desktop
+cases=(blank-whole release-secure-boot-text)
+space_gib=25
+mkdir -p "$home/logs"
+[ -w "$handover" ] || fail "$handover isn't a folder this account may write"
+exec 8<"$MARS_BUILD_LOCK"
+flock -n 8 || { echo "another build is running: later"; exit 0; }
+
+step=start version= commit=
+status() { # RESULT
+  jq -n --arg result "$1" --arg step "$step" --arg version "$version" --arg commit "$commit" \
+    --arg time "$(date -Is)" '$ARGS.named' >"$home/status.json.new"
+  mv "$home/status.json.new" "$home/status.json"
+}
+scratch=$(mktemp -d /var/tmp/mars-nightly-iso.XXXXXX)
+work=$home/work
+clear_work() {
+  [ -e "$work" ] || return 0
+  ! findmnt -rno TARGET | grep -qF "$work/" || fail "something is still mounted under $work"
+  sudo rm -rf --one-file-system "$work"
+}
+finish() {
+  local code=$?
+  rm -rf "$scratch"
+  [ "$code" = 0 ] || { status failed; echo "nightly-iso: failed at: $step" >&2; }
+}
+trap finish EXIT
+say() { step=$1; printf '%s  %s\n' "$(date +%H:%M:%S)" "$1"; }
+
+say "reading what [mars] serves"
+curl -fsSL --retry 3 -o "$scratch/mars.db" "$published/mars.db"
+served=$(listing "$scratch/mars.db")
+version=$(awk '$3 == "mars" { sub(/-[^-]*$/, "", $4); print $4 }' <<<"$served")
+[[ $version =~ ^[0-9]{4}(\.[0-9]+)+$ ]] || fail "[mars] serves no release ('$version')"
+if [ -f "$handover/$version/manifest.json" ]; then
+  echo "the ISO of $version is handed over"
+  exit 0
+fi
+today="$version $(date +%F)"
+if [ "$(cat "$home/tried" 2>/dev/null)" = "$today" ]; then
+  echo "the ISO of $version was tried today: see $home/logs/$version"
+  exit 0
+fi
+
+say "reading the release"
+mirror=$home/mars.git
+[ -d "$mirror" ] || git clone -q --mirror "$mars_url" "$mirror"
+git --git-dir="$mirror" fetch -q "$mars_url" '+refs/heads/main:refs/heads/main' '+refs/tags/v*:refs/tags/v*'
+commit=$(git --git-dir="$mirror" rev-parse --verify "v$version^{commit}")
+git --git-dir="$mirror" merge-base --is-ancestor "$commit" refs/heads/main || fail "v$version isn't on main"
+free=$(df --output=avail -BG "$home" | tail -1 | tr -dc 0-9)
+[ "$free" -ge "$space_gib" ] || fail "$free GiB free, and a build needs $space_gib"
+echo "$today" >"$home/tried"
+logs=$home/logs/$version
+rm -rf "$logs"
+mkdir -p "$logs"
+
+# build-root takes the branch main, and the release may be behind it by now
+source=$scratch/source
+git clone -q --shared --no-checkout "$mirror" "$source"
+git -C "$source" checkout -q -B main "$commit"
+git -C "$source" bundle create -q "$scratch/mars.bundle" main "v$version"
+clear_work
+rm -rf "$home/out"
+mkdir "$home/out"
+iso_step() { # SCRIPT ARGS...
+  local script=$1
+  shift
+  say "running $script"
+  sudo env MARS_ISO_WORK="$work" MARS_ISO_OUT="$home/out" "$source/src/mars-iso/$script" "$@" \
+    >"$logs/$script.log" 2>&1 8<&- || { tail -5 "$logs/$script.log" >&2; exit 1; }
+}
+iso_step build-root "$scratch/mars.bundle"
+iso_step build-image "$keys/release.key"
+iso_step build-iso "$keys/mok.key" "$keys/mok.crt"
+clear_work
+shopt -s nullglob
+isos=("$home/out"/mars-"$version"-*-x86_64.iso)
+[ ${#isos[@]} = 1 ] && [ -f "${isos[0]}.build.txt" ] || fail "the build left no single ISO with its build.txt"
+iso=${isos[0]}
+
+say "installing it in VMs"
+vmtest=${MARS_VMTEST_RUN:-$source/src/mars-installer/vmtest/run}
+code=0
+MARS_VMTEST_ISO=$iso MARS_VMTEST_CACHE=$home/vmtest MARS_VMTEST_OUT=$logs/vmtest \
+  timeout 4h "$vmtest" "${cases[@]}" >"$logs/vmtest.log" 2>&1 8<&- || code=$?
+# vmtest also ends well when a case was skipped
+results=$(find "$logs/vmtest" -maxdepth 2 -name results.json 2>/dev/null)
+[ -n "$results" ] || { tail -5 "$logs/vmtest.log" >&2; fail "vmtest left no results (exit $code)"; }
+jq -r '.[] | "\(.outcome)  \(.name)  \(.error // .findings // "")"' "$results"
+passed=$(jq -c '[.[] | select(.outcome == "passed") | .name] | sort' "$results")
+[ "$code" = 0 ] && [ "$passed" = "$(jq -cn '$ARGS.positional | sort' --args "${cases[@]}")" ] ||
+  fail "the ISO of $version didn't pass its install tests"
+
+say "handing the ISO of $version over"
+hand=$handover/$version
+rm -rf "$hand.part"
+mkdir "$hand.part"
+mv "$iso" "$iso.build.txt" "$hand.part/"
+jq -n --arg version "$version" --arg commit "$commit" --arg iso "$(basename "$iso")" \
+  --arg sha256 "$(sha256 "$hand.part/$(basename "$iso")")" --argjson passed "$passed" \
+  '$ARGS.named' >"$hand.part/manifest.json"
+rm -rf "$hand"
+mv "$hand.part" "$hand"
+status ready
+prune() { # DIR KEEP
+  find "$1" -mindepth 1 -maxdepth 1 -type d -name '[0-9]*' -printf '%f\n' | sort -V | head -n -"$2" |
+    while read -r old; do rm -rf "${1:?}/$old"; done
+}
+prune "$handover" 2
+prune "$home/logs" 5
+echo "the ISO of Mars $version is ready to publish: $hand"

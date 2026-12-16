@@ -97,5 +97,5 @@ git -C "$repo" commit -qam "Mars $version, pinned to ${commit:0:8}"
 trap - EXIT
 git -C "$repo" tag "v$version"
 git -C "$repo" push -q --atomic origin HEAD:main "v$version"
-find "$fetched" -mindepth 1 -maxdepth 1 -type d ! -name "$version" -exec rm -rf {} +
+find "$fetched" -mindepth 1 -maxdepth 1 -type d -name '[0-9]*' ! -name "$version" -exec rm -rf {} +
 echo "Mars $version is published"
