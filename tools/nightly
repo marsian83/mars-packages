@@ -2,6 +2,9 @@
 # The night's build: when main of the Mars source has moved since the last version, builds every
 # package at it, tests them in VMs and hands them over for signing. Signs and publishes nothing:
 # tools/publish-nightly does, on the signing machine, which fetches the hand-over from here.
+# It tries the newest day of Arch first: when that builds and passes, the version ships with Arch
+# moved to that day. When it doesn't, it tries again on the day mars-snapshot names now, and the
+# version ships without the move. When neither passes, nothing is handed over.
 #   tools/nightly [COMMIT]      COMMIT (default: main of the Mars source) must be on main and
 #                               have a release tag, which names the version
 # Runs in a clean clone of this repository's main that it alone uses. What it needs: what
@@ -12,8 +15,10 @@
 #   handover/VERSION/     the packages that are new in this version, the changed files of this
 #                         repository (recipes.patch), and manifest.json, written last: a folder
 #                         without it isn't finished. The signing machine reads only these
-#   logs/VERSION/         the build's output and the two VM tests' (kept for the last 14)
-#   status.json           how the last run ended: nothing-new, ready or failed, and at what step
+#   logs/VERSION/DAY/     the build's output and the two VM tests', for each day of Arch tried
+#                         (kept for the last 14 versions)
+#   status.json           how the last run ended: nothing-new, ready or failed, and at what step;
+#                         the day of Arch it has, and in arch_failed where a newer one failed
 set -euo pipefail
 repo=$(dirname "$(dirname "$(realpath "$0")")")
 . "$repo/tools/lib.sh"
@@ -25,10 +30,10 @@ mkdir -p "$home/handover" "$home/logs"
 exec 9>"$home/.lock"
 flock -n 9 || { echo "nightly: already running" >&2; exit 1; }
 
-step=start version= commit=
+step=start version= commit= arch= arch_failed=
 status() { # RESULT
   jq -n --arg result "$1" --arg step "$step" --arg version "$version" --arg commit "$commit" \
-    --arg time "$(date -Is)" '$ARGS.named' >"$home/status.json.new"
+    --arg arch "$arch" --arg arch_failed "$arch_failed" --arg time "$(date -Is)" '$ARGS.named' >"$home/status.json.new"
   mv "$home/status.json.new" "$home/status.json"
 }
 scratch=$(mktemp -d /var/tmp/mars-nightly.XXXXXX)
@@ -41,7 +46,8 @@ finish() {
   fi
 }
 trap finish EXIT
-say() { step=$1; printf '%s  %s\n' "$(date +%H:%M:%S)" "$1"; }
+# a try runs in a subshell, so its step is kept in a file too
+say() { step=$1; echo "$1" >"$scratch/step"; printf '%s  %s\n' "$(date +%H:%M:%S)" "$1"; }
 
 say "reading what changed"
 [ -z "$(git -C "$repo" status --porcelain)" ] || { echo "nightly: $repo has changes of its own" >&2; exit 1; }
@@ -83,85 +89,135 @@ if [ -f "$manifest" ] && jq -e --arg commit "$commit" --arg recipes "$recipes" \
   exit 0
 fi
 
-logs=$home/logs/$version
-mkdir -p "$logs"
-
 say "starting $version at ${commit:0:12}"
 trap 'finish; git -C "$repo" checkout -q -- . 2>/dev/null' EXIT
 git --git-dir="$mirror" config remote.origin.url "$mars_url"
-"$repo/tools/bump" "$commit" "$version" >"$logs/bump.log" 2>&1 || { tail -5 "$logs/bump.log" >&2; exit 1; }
-git -C "$repo" diff --binary >"$scratch/recipes.patch"
 
-# Packages whose version hasn't changed are the published files themselves, never a second build
-# of the same version: pacman tells two files of one version apart only by their checksums.
-say "fetching the published packages that stay as they are"
-out=$scratch/out
-mkdir -p "$out"
-curl -fsSL --retry 3 -o "$scratch/published.db" "$published/mars.db"
-fetch_install_scripts "$repo" "$state" "$commit"
-declare -A published_sha=()
-listed=$(listing "$scratch/published.db")
-while read -r file sum _; do [ -z "$file" ] || published_sha[$file]=$sum; done <<<"$listed"
-build=()
-for folder in "${build_order[@]}"; do
-  names=$(cd "$repo/packages/$folder" && makepkg --packagelist | xargs -n1 basename | grep -v -- '-debug-')
-  missing=
-  for file in $names; do [ -n "${published_sha[$file]:-}" ] || missing=1; done
-  if [ -n "$missing" ]; then build+=("$folder"); continue; fi
-  for file in $names; do
-    curl -fsSL --retry 3 -o "$out/$file" "$published/$file"
-    [ "$(sha256 "$out/$file")" = "${published_sha[$file]}" ] || { echo "nightly: $file isn't the file mars.db lists" >&2; exit 1; }
+# The newest day the Arch archive has whole: never today, which is still being filled
+arch_now=$(snapshot_day "$repo" | tr -d /)
+[ -n "$arch_now" ] || { echo "nightly: no YYYYMMDD pkgver in mars-snapshot" >&2; exit 1; }
+arch_newest() {
+  local back day arch_repo
+  for back in 1 2 3 4 5 6 7; do
+    day=$(date -u -d "-$back day" +%Y/%m/%d)
+    for arch_repo in core extra multilib; do
+      curl -fsIL --retry 3 -o /dev/null "https://archive.archlinux.org/repos/$day/$arch_repo/os/x86_64/$arch_repo.db" 2>/dev/null || continue 2
+    done
+    tr -d / <<<"$day"
+    return
   done
-done
-
-say "building ${#build[@]} recipes"
-MARS_PACKAGES_OUT=$out "$repo/tools/build" "${build[@]}" >"$logs/build.log" 2>&1 ||
-  { grep -E '==> ERROR|^error|^build:' "$logs/build.log" | tail -5 >&2; exit 1; }
-
-# The repository the VMs install from: these packages, signed with a key made for this run
-say "making the test repository"
-testing=$scratch/mars
-mkdir -p "$testing"
-find "$out" -maxdepth 1 -name '*.pkg.tar.zst' ! -name '*-debug-*' -exec ln -t "$testing" {} +
-export GNUPGHOME=$scratch/gnupg
-mkdir -m 700 "$GNUPGHOME"
-gpg --batch --quiet --passphrase '' --quick-gen-key 'Mars nightly test' ed25519 sign 7d 2>/dev/null
-test_key=$(gpg --list-keys --with-colons | awk -F: '/^fpr/ { print $10; exit }')
-gpg --batch --armor --export "$test_key" >"$scratch/test-key.asc"
-for file in "$testing"/*.pkg.tar.zst; do
-  gpg --batch --local-user "$test_key" --detach-sign --no-armor --output "$file.sig" "$file"
-done
-repo-add --quiet --sign --key "$test_key" "$testing/mars.db.tar.zst" "$testing"/*.pkg.tar.zst >"$logs/repo-add.log" 2>&1
-gpgconf --kill all
-unset GNUPGHOME
-
-# The tests are the commit's own, so they know what that version ships
-tests=${MARS_TESTS:-$scratch/tests/packages}
-git --git-dir="$mirror" archive "$commit" tests/packages | tar -x -C "$scratch"
-vm_test() { # NAME [ARGS...]
-  local name=$1
-  shift
-  XDG_CACHE_HOME=$logs/$name PASSWORD=marstest REPO_KEY=$scratch/test-key.asc TMPDIR=/var/tmp \
-    MARS_KEYRING=$repo/packages/mars-keyring MARS_PUBLISHED=$published \
-    timeout 3h "$tests/run" "local:$image" "$testing" "$@" >"$logs/$name.log" 2>&1 ||
-    { grep -E '^FAIL' "$logs/$name.log" >&2; exit 1; }
 }
-say "testing a new install"
-vm_test new-install
-say "testing the update from what machines have today"
-vm_test update --update
+newest=$(arch_newest)
+
+# Builds and tests the version on the day of Arch $arch names, in $work. Runs in a subshell.
+try() {
+  local folder pkgbuild release names missing file listed tests test_key
+  git -C "$repo" checkout -q -- .
+  if [ "$arch" != "$arch_now" ]; then
+    sed -i "s/^pkgver=.*/pkgver=$arch/; s/^pkgrel=.*/pkgrel=1/" "$repo/packages/mars-snapshot/PKGBUILD"
+    for folder in "${arch_bound[@]}"; do
+      pkgbuild=$repo/packages/$folder/PKGBUILD
+      release=$(sed -n 's/^pkgrel=//p' "$pkgbuild")
+      sed -i "s/^pkgrel=.*/pkgrel=$((release + 1))/" "$pkgbuild"
+    done
+  fi
+  "$repo/tools/bump" "$commit" "$version" >"$logs/bump.log" 2>&1 || { tail -5 "$logs/bump.log" >&2; exit 1; }
+  git -C "$repo" diff --binary >"$work/recipes.patch"
+
+  # Packages whose version hasn't changed are the published files themselves, never a second build
+  # of the same version: pacman tells two files of one version apart only by their checksums.
+  say "fetching the published packages that stay as they are"
+  out=$work/out
+  mkdir -p "$out"
+  curl -fsSL --retry 3 -o "$work/published.db" "$published/mars.db"
+  fetch_install_scripts "$repo" "$state" "$commit"
+  declare -A published_sha=()
+  listed=$(listing "$work/published.db")
+  while read -r file sum _; do [ -z "$file" ] || published_sha[$file]=$sum; done <<<"$listed"
+  build=()
+  for folder in "${build_order[@]}"; do
+    names=$(cd "$repo/packages/$folder" && makepkg --packagelist | xargs -n1 basename | grep -v -- '-debug-')
+    missing=
+    for file in $names; do [ -n "${published_sha[$file]:-}" ] || missing=1; done
+    if [ -n "$missing" ]; then build+=("$folder"); continue; fi
+    for file in $names; do
+      curl -fsSL --retry 3 -o "$out/$file" "$published/$file"
+      [ "$(sha256 "$out/$file")" = "${published_sha[$file]}" ] || { echo "nightly: $file isn't the file mars.db lists" >&2; exit 1; }
+    done
+  done
+
+  say "building ${#build[@]} recipes"
+  MARS_PACKAGES_OUT=$out "$repo/tools/build" "${build[@]}" >"$logs/build.log" 2>&1 ||
+    { grep -E '==> ERROR|^error|^build:' "$logs/build.log" | tail -5 >&2; exit 1; }
+
+  # The repository the VMs install from: these packages, signed with a key made for this run
+  say "making the test repository"
+  testing=$work/mars
+  mkdir -p "$testing"
+  find "$out" -maxdepth 1 -name '*.pkg.tar.zst' ! -name '*-debug-*' -exec ln -t "$testing" {} +
+  export GNUPGHOME=$work/gnupg
+  mkdir -m 700 "$GNUPGHOME"
+  gpg --batch --quiet --passphrase '' --quick-gen-key 'Mars nightly test' ed25519 sign 7d 2>/dev/null
+  test_key=$(gpg --list-keys --with-colons | awk -F: '/^fpr/ { print $10; exit }')
+  gpg --batch --armor --export "$test_key" >"$work/test-key.asc"
+  for file in "$testing"/*.pkg.tar.zst; do
+    gpg --batch --local-user "$test_key" --detach-sign --no-armor --output "$file.sig" "$file"
+  done
+  repo-add --quiet --sign --key "$test_key" "$testing/mars.db.tar.zst" "$testing"/*.pkg.tar.zst >"$logs/repo-add.log" 2>&1
+  gpgconf --kill all
+  unset GNUPGHOME
+
+  # The tests are the commit's own, so they know what that version ships
+  tests=${MARS_TESTS:-$work/tests/packages}
+  git --git-dir="$mirror" archive "$commit" tests/packages | tar -x -C "$work"
+  vm_test() { # NAME [ARGS...]
+    local name=$1
+    shift
+    XDG_CACHE_HOME=$logs/$name PASSWORD=marstest REPO_KEY=$work/test-key.asc TMPDIR=/var/tmp \
+      MARS_KEYRING=$repo/packages/mars-keyring MARS_PUBLISHED=$published \
+      timeout 3h "$tests/run" "local:$image" "$testing" "$@" >"$logs/$name.log" 2>&1 ||
+      { grep -E '^FAIL' "$logs/$name.log" >&2; exit 1; }
+  }
+  say "testing a new install"
+  vm_test new-install
+  say "testing the update from what machines have today"
+  vm_test update --update
+
+  for file in "$testing"/*.pkg.tar.zst; do
+    [ -n "${published_sha[$(basename "$file")]:-}" ] || echo "$file"
+  done >"$work/new"
+}
+
+days=("$arch_now")
+[ "${newest:-0}" -le "$arch_now" ] || days=("$newest" "$arch_now")
+passed=
+for arch in "${days[@]}"; do
+  say "trying Arch of $arch"
+  work=$scratch/$arch logs=$home/logs/$version/$arch
+  rm -rf "$logs"
+  mkdir -p "$work" "$logs"
+  # errexit is off inside anything a condition waits for, so the result is read afterwards
+  set +e
+  (trap - EXIT; set -e; try)
+  code=$?
+  set -e
+  step=$(cat "$scratch/step")
+  if [ "$code" = 0 ]; then passed=1; break; fi
+  echo "nightly: Arch of $arch failed at: $step" >&2
+  [ "$arch" = "$arch_now" ] || arch_failed="$arch: $step"
+  rm -rf "$work"
+done
+[ -n "$passed" ] || exit 1
 
 say "handing $version over"
 hand=$home/handover/$version
 rm -rf "$hand.part"
 mkdir "$hand.part"
-for file in "$testing"/*.pkg.tar.zst; do
-  [ -n "${published_sha[$(basename "$file")]:-}" ] || cp "$file" "$hand.part/"
-done
-cp "$scratch/recipes.patch" "$hand.part/"
+while read -r file; do cp "$file" "$hand.part/"; done <"$work/new"
+cp "$work/recipes.patch" "$hand.part/"
 (cd "$hand.part" && sha256sum -- *) |
-  jq -Rn --arg version "$version" --arg commit "$commit" --arg recipes "$recipes" \
-    '{$version, $commit, $recipes, tests: {"new-install": "passed", update: "passed"},
+  jq -Rn --arg version "$version" --arg commit "$commit" --arg recipes "$recipes" --arg arch "$arch" \
+    '{$version, $commit, $recipes, $arch, tests: {"new-install": "passed", update: "passed"},
       files: [inputs | capture("^(?<sha256>[0-9a-f]{64})  (?<name>.+)$") | {(.name): .sha256}] | add}' \
     >"$scratch/manifest.json"
 mv "$scratch/manifest.json" "$hand.part/manifest.json"
@@ -172,4 +228,4 @@ find "$home/handover" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort -V |
   while read -r old; do rm -rf "${home:?}/handover/$old"; done
 find "$home/logs" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort -V | head -n -14 |
   while read -r old; do rm -rf "${home:?}/logs/$old"; done
-echo "Mars $version is ready to sign: $hand"
+echo "Mars $version, with Arch of $arch, is ready to sign: $hand"

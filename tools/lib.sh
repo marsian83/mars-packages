@@ -30,6 +30,9 @@ build_order=(
   mars-inbox mars-link mars-camera mars-camera-intel mars-dictate
   mars
 )
+# Packages with a version of their own that are compiled against Arch's libraries: tools/nightly
+# builds them again, with the next pkgrel, when the day of Arch moves
+arch_bound=(libfprint-egismoc-sdcp)
 # The pins in packages/mars-version.sh, each with the Arch package it pins. _qt has no pkgrel:
 # it pins every Qt module the shell uses private parts of, all versioned together.
 pins=(_qt:qt6-base _hyprland:hyprland _aquamarine:aquamarine _hyprutils:hyprutils
