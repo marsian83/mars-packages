@@ -12,5 +12,5 @@ WorkingDirectory=~
 EnvironmentFile=-/etc/mars-nightly.conf
 ExecStartPre=/usr/bin/git -C nightly/recipes pull -q --ff-only
 ExecStart=/usr/bin/env bash nightly/recipes/tools/nightly
-TimeoutStartSec=8h
+TimeoutStartSec=15h
 Nice=10
