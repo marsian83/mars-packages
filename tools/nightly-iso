@@ -13,13 +13,14 @@
 #                      goes to iso/VERSION/ with its build.txt and manifest.json, written last
 #   MARS_BUILD_LOCK    tools/nightly's lock file, so the two never build at once
 #   MARS_VMTEST_RUN    another vmtest/run than the release's, to try a change to the tests
-# MARS_NIGHTLY_ISO (default ~/nightly-iso) holds the build, logs/VERSION/ and status.json.
+# MARS_NIGHTLY_ISO (default /var/lib/mars-nightly-iso, this account's) holds the build, logs/VERSION/
+# and status.json. Not in a private home folder: the build reads its sources there as nobody.
 set -euo pipefail
 repo=$(dirname "$(dirname "$(realpath "$0")")")
 . "$repo/tools/lib.sh"
 fail() { echo "nightly-iso: $*" >&2; exit 1; }
 : "${MARS_HANDOVER:?nightly-iso: set MARS_HANDOVER}" "${MARS_BUILD_LOCK:?nightly-iso: set MARS_BUILD_LOCK}"
-home=$(realpath -m "${MARS_NIGHTLY_ISO:-$HOME/nightly-iso}")
+home=$(realpath -m "${MARS_NIGHTLY_ISO:-/var/lib/mars-nightly-iso}")
 keys=$(realpath -m "${MARS_ISO_KEYS:-$HOME/.config/mars/release}")
 handover=$(realpath -m "$MARS_HANDOVER")/iso
 published=${MARS_PUBLISHED:-https://github.com/marsian83/mars-packages/releases/download/mars}
