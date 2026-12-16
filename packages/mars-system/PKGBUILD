@@ -4,11 +4,13 @@ pkgver=2026.12.16
 pkgrel=1
 _commit=53793114226cac25fcd5671f44586918f86d63d6
 _sum=f4606ce3293b959da04a18699fb6f9d91e7284378b94202cb5b83fc803014e70
+_urgent=
 pkgdesc="Mars Linux's system side: root helpers, system units, polkit, udev, tmpfiles, sysusers and pacman hooks"
 arch=(x86_64)
 url='https://github.com/marsian83/mars'
 license=(GPL-3.0-or-later)
 depends=(bash iwd mars-keyring mars-mirrorlist mars-snapshot polkit python sudo systemd ufw)
+provides=(${_urgent:+"mars-urgent=$_urgent"})
 makedepends=(git)
 install=mars-system.install
 # The install script lives in the Mars source; tools/build copies it from _commit next to this file

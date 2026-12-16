@@ -26,6 +26,7 @@ else
   git --git-dir="$git_dir" fetch --all -p
 fi
 commit=$(git --git-dir="$git_dir" rev-parse --verify "$1^{commit}")
+urgent=$(urgent_release "$git_dir" "$commit")
 sum=$(git --git-dir="$git_dir" -c core.abbrev=no archive --format tar "$commit" | sha256sum | cut -d' ' -f1)
 
 current=$(sed -n 's/^pkgver=//p' "$versions")
@@ -53,7 +54,7 @@ done
 
 new=$(mktemp "$versions.XXXXXX")
 {
-  printf 'pkgver=%s\n_commit=%s\n_sum=%s\n' "$version" "$commit" "$sum"
+  printf 'pkgver=%s\n_commit=%s\n_sum=%s\n_urgent=%s\n' "$version" "$commit" "$sum" "$urgent"
   for pin in "${pins[@]}"; do
     found=$(db_version "${pin#*:}" "$dbs/core.db" "$dbs/extra.db") ||
       { echo "bump: ${pin#*:} isn't in Arch on $day" >&2; rm -f "$new"; exit 1; }
@@ -70,4 +71,4 @@ for pkgbuild in "$repo"/packages/*/PKGBUILD; do
   sed -i 's/^pkgrel=.*/pkgrel=1/' "$pkgbuild"
 done
 "$repo/tools/stamp"
-echo "Mars $version: ${commit:0:12}, pins from Arch on $day"
+echo "Mars $version: ${commit:0:12}, pins from Arch on $day, last urgent release ${urgent:-none}"

@@ -74,6 +74,31 @@ stamped() {
     { print }' "$1" "$2"
 }
 
+# urgent_release GITDIR COMMIT: the version of the last release up to COMMIT whose tag has the line
+# "Urgent: yes" (docs/RELEASES.md in the Mars source); nothing when there is none. Fails when
+# COMMIT's own tag says anything but yes or no, so a typing mistake never ships an urgent release
+# as an ordinary one. An older tag can't be corrected, so there only a yes counts
+urgent_release() {
+  local tags tag mark last='' own
+  tags=$(git --git-dir="$1" tag --merged "$2" --sort=version:refname --list 'v[0-9]*') || return 1
+  own=$(git --git-dir="$1" tag --points-at "$2") || return 1
+  for tag in $tags; do
+    [[ $tag =~ ^v[0-9]{4}\.[0-9]{2}\.[0-9]{2}(\.[0-9]+)?$ ]] || continue
+    mark=$(git --git-dir="$1" for-each-ref --format='%(contents)' "refs/tags/$tag" |
+      awk 'tolower($0) ~ /^[ \t]*urgent[ \t]*:/ { sub(/^[^:]*:[ \t]*/, ""); sub(/[ \t]+$/, ""); print "said:" tolower($0); exit }') || return 1
+    case $mark in
+      said:yes) last=${tag#v} ;;
+      '' | said:no) ;;
+      *)
+        if grep -qxF "$tag" <<<"$own"; then
+          echo "$tag says 'Urgent: ${mark#said:}': it is yes or no" >&2
+          return 1
+        fi ;;
+    esac
+  done
+  echo "$last"
+}
+
 # fetch_install_scripts REPO STATE COMMIT: an install script the Mars source keeps
 # (_install_from=PATH in a PKGBUILD) is copied from the commit next to its PKGBUILD, where makepkg
 # looks for it, even only to print the package's name

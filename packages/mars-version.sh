@@ -7,6 +7,9 @@ pkgver=2026.12.16
 _commit=53793114226cac25fcd5671f44586918f86d63d6
 # sha256 of `git archive --format tar $_commit`, what makepkg checks a git source against
 _sum=f4606ce3293b959da04a18699fb6f9d91e7284378b94202cb5b83fc803014e70
+# The last release whose tag says "Urgent: yes", or nothing. mars-system provides it as
+# mars-urgent=VERSION, and a machine older than it is told of the update at once
+_urgent=
 
 # Arch packages whose private interfaces Mars builds against, exactly as the mars-snapshot day
 # has them (tools/bump reads them from that day; tools/build refuses a mismatch).

@@ -64,6 +64,8 @@ Optional packages, which the Store can add or remove:
 
 **One commit, one version.** Every package made from the Mars source is built from the same commit and carries the same version, and each depends on exactly that version of the Mars packages it needs, so pacman always moves them together. The commit, the version and the Arch packages Mars is pinned to live in one file, [packages/mars-version.sh](packages/mars-version.sh).
 
+**Urgent releases.** A release whose tag says `Urgent: yes` is told to people at once instead of at their next weekly notification. `tools/bump` reads it from the tags of the Mars source, and `mars-system` provides the last one as `mars-urgent=VERSION`.
+
 **Arch Linux at a fixed day.** Mars machines install Arch's own packages from the [Arch Linux Archive](https://archive.archlinux.org) as it was on one day, the one `mars-snapshot` names, not from the live mirrors. Hyprland, its libraries and its plugins have no stable interface between versions, so every Mars package is built and tested against exactly what a machine will have. The day moves forward only after Mars has been built and tested on the later one, and an update never moves a package backwards.
 
 **Clean builds.** Each package is built in a clean chroot holding Arch as of that day, and every source is pinned by commit hash.
