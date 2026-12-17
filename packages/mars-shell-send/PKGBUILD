@@ -1,9 +1,9 @@
 # Stamped by tools/stamp from packages/mars-version.sh
 pkgname=mars-shell-send
-pkgver=2026.12.16
+pkgver=2026.12.16.2
 pkgrel=1
-_commit=53793114226cac25fcd5671f44586918f86d63d6
-_sum=f4606ce3293b959da04a18699fb6f9d91e7284378b94202cb5b83fc803014e70
+_commit=4330579847c393c2e3f60f6a805936979e650959
+_sum=263a98387a4acb3f9bad0e0c2488c7f127c9dc33b3e78bb5793d77f8c05f771e
 pkgdesc="The quick way for Mars Linux's keys and scripts to talk to the running shell"
 arch=(x86_64)
 url='https://github.com/marsian83/mars'
