@@ -1,0 +1,47 @@
+# Stamped by tools/stamp from packages/mars-version.sh
+pkgname=mars-ext-claude
+pkgver=2026.12.16.2
+pkgrel=1
+_commit=4330579847c393c2e3f60f6a805936979e650959
+_sum=263a98387a4acb3f9bad0e0c2488c7f127c9dc33b3e78bb5793d77f8c05f771e
+pkgdesc='The Claude extension for Mars: Claude Code sessions in the bar and a panel'
+arch=(x86_64)
+url='https://github.com/marsian83/mars'
+license=(GPL-3.0-or-later)
+depends=(
+  "mars-shell=$pkgver"
+  glibc
+  libgcc
+  openssh
+)
+makedepends=(
+  cargo
+  git
+  python
+)
+source=("mars::git+$url.git#commit=$_commit")
+sha256sums=("$_sum")
+
+prepare() {
+  cd mars/src/extensions/claude
+  export RUSTUP_TOOLCHAIN=stable
+  cargo fetch --locked --target "$(rustc --print host-tuple)"
+}
+
+_make() {
+  export RUSTUP_TOOLCHAIN=stable
+  export CARGO_NET_OFFLINE=true
+  RUSTFLAGS=${RUSTFLAGS//-C debuginfo=2/-C debuginfo=line-tables-only}
+  export RUSTFLAGS
+  export CARGO_PROFILE_RELEASE_STRIP=false
+  export CARGO_PROFILE_RELEASE_INCREMENTAL=false
+  make -C "$srcdir/mars/src/extensions/claude" CARGO_TARGET_DIR="$srcdir/target" "$@"
+}
+
+build() {
+  _make program
+}
+
+package() {
+  _make install PREFIX=/usr DESTDIR="$pkgdir"
+}

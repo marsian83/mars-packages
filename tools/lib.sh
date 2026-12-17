@@ -27,7 +27,7 @@ build_order=(
   geist-font zen-browser-bin fetch-git libfprint-egismoc-sdcp
   mars-system mars-hw mars-plymouth mars-undo mars-mount mars-nightlight mars-qt-theme mars-shell
   mars-shell-send mars-gio-launch mars-hypr-plugins mars-desktop
-  mars-inbox mars-link mars-camera mars-camera-intel mars-dictate
+  mars-inbox mars-link mars-camera mars-camera-intel mars-dictate mars-ext-claude
   mars
 )
 # Packages with a version of their own that are compiled against Arch's libraries: tools/nightly
