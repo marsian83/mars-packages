@@ -10,6 +10,7 @@ license=(GPL-3.0-or-later)
 # _commit (tools/depends). Its "optional:" and "gpu-*:" lines are optdepends: the Store may
 # remove the first, and the installer picks a GPU's.
 depends=(
+  "mars-camera=$pkgver"
   "mars-desktop=$pkgver"
   "mars-gio-launch=$pkgver"
   "mars-hypr-plugins=$pkgver"
@@ -149,7 +150,6 @@ depends=(
   # END packages.txt
 )
 optdepends=(
-  "mars-camera: the camera daemon (Settings > Camera)"
   "mars-dictate: hold-to-talk dictation"
   "mars-inbox: the Inbox (WhatsApp, Telegram, Slack, Gmail)"
   "mars-link: phones and tablets (Devices)"
