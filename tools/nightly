@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
-# The night's build: when main of the Mars source has moved since the last version, builds every
-# package at it, tests them in VMs and hands them over for signing. Signs and publishes nothing:
-# tools/publish-nightly does, on the signing machine, which fetches the hand-over from here.
+# The night's build: when a release tag on main of the Mars source is newer than the last version,
+# builds every package at the newest one, tests them in VMs and hands them over for signing. Signs
+# and publishes nothing: tools/publish-nightly does, on the signing machine, which fetches the
+# hand-over from here.
 # It tries the newest day of Arch first: when that builds and passes, the version ships with Arch
 # moved to that day. When it doesn't, it tries again on the day mars-snapshot names now, and the
 # version ships without the move. When neither passes, nothing is handed over.
-#   tools/nightly [COMMIT]      COMMIT (default: main of the Mars source) must be on main and
-#                               have a release tag, which names the version
+#   tools/nightly [COMMIT]      COMMIT (default: the newest release-tagged commit on main of the
+#                               Mars source) must be on main and have a release tag, which names
+#                               the version. Commits on main after it wait for a tag of their own
 # Runs in a clean clone of this repository's main that it alone uses. What it needs: what
 # tools/build needs, and for the VMs /dev/kvm, qemu-system-x86, edk2-ovmf, libisoburn and Arch's
 # cloud image at MARS_TEST_IMAGE.
@@ -59,14 +61,17 @@ say "reading what changed"
 mirror=$state/sources/mars
 [ -d "$mirror" ] || { mkdir -p "$state/sources"; git clone -q --mirror "$mars_url" "$mirror"; }
 git --git-dir="$mirror" fetch -q "$mars_url" '+refs/heads/main:refs/heads/main' '+refs/tags/v*:refs/tags/v*'
-commit=$(git --git-dir="$mirror" rev-parse --verify "${1:-refs/heads/main}^{commit}")
+newest_tag=$(git --git-dir="$mirror" tag --merged refs/heads/main --list 'v*' |
+  grep -E '^v[0-9]{4}\.[0-9]{2}\.[0-9]{2}(\.[0-9]+)?$' | sort -V | tail -n 1) || true
+[ -n "${1:-}" ] || [ -n "$newest_tag" ] || { echo "nightly: main has no release tag" >&2; exit 1; }
+commit=$(git --git-dir="$mirror" rev-parse --verify "${1:-refs/tags/$newest_tag}^{commit}")
 git --git-dir="$mirror" merge-base --is-ancestor "$commit" refs/heads/main ||
   { echo "nightly: $commit isn't on main" >&2; exit 1; }
 current=$(sed -n 's/^pkgver=//p' "$repo/packages/mars-version.sh")
 last=$(sed -n 's/^_commit=//p' "$repo/packages/mars-version.sh")
 recipes=$(git -C "$repo" rev-parse HEAD)
 if [ "$commit" = "$last" ]; then
-  echo "main hasn't moved since $current"
+  echo "no release tag on main is newer than $current"
   status nothing-new
   exit 0
 fi
