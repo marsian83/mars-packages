@@ -1,9 +1,9 @@
 # Stamped by tools/stamp from packages/mars-version.sh
 pkgname=mars-hypr-plugins
-pkgver=2026.12.16.2
+pkgver=2026.12.18.1
 pkgrel=1
-_commit=4330579847c393c2e3f60f6a805936979e650959
-_sum=263a98387a4acb3f9bad0e0c2488c7f127c9dc33b3e78bb5793d77f8c05f771e
+_commit=5fa31efb83deed77a3806b51381f280f8b69207f
+_sum=bd810db2e146dab7e6c7caa6a2e766b7479e235cd581599f9707b32ce18784ac
 # Hyprland and its libraries have no stable interface between versions: the plugins load only
 # into the Hyprland they were built against, so they depend on exactly it. A mars-snapshot that
 # moves any of these ships rebuilt plugins in the same release (tools/build refuses a mismatch).
