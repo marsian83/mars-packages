@@ -172,13 +172,24 @@ _wallpaper_sums=(
   7f85c0a3223eafd4e61c55150705bd956788dfb8fc862be9a5f0f67ad21d29c9
 )
 # END wallpapers
-source=("mars::git+$url.git#commit=$_commit" "${_wallpaper_sources[@]}")
-sha256sums=("$_sum" "${_wallpaper_sums[@]}")
+# Mars's own sound themes (theme/sounds/NAME.sha256 and the toml's shipped_from at shipped_commit),
+# in /usr/share/sounds/NAME where their catalog dir points: every event falls back to Mars's
+# BEGIN sounds: written by tools/sounds from the sound themes at _commit
+_sounds=()
+_sound_files=()
+_sound_sources=()
+_sound_sums=()
+# END sounds
+source=("mars::git+$url.git#commit=$_commit" "${_wallpaper_sources[@]}" "${_sound_sources[@]}")
+sha256sums=("$_sum" "${_wallpaper_sums[@]}" "${_sound_sums[@]}")
 
 package() {
   make -C mars install-desktop PREFIX=/usr DESTDIR="$pkgdir"
   local i
   for i in "${!_wallpapers[@]}"; do
     install -Dm644 "${_wallpaper_files[i]}" "$pkgdir/usr/share/mars/wallpapers/${_wallpapers[i]}"
+  done
+  for i in "${!_sounds[@]}"; do
+    install -Dm644 "${_sound_files[i]}" "$pkgdir/usr/share/sounds/${_sounds[i]}"
   done
 }

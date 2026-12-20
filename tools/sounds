@@ -1,0 +1,96 @@
+#!/usr/bin/env python3
+# Writes mars-desktop's sound themes from one Mars commit: each theme/sounds/NAME.sha256 lists
+# the files of the theme NAME.toml ships (sha256sum lines, paths inside the theme), fetched from
+# its shipped_from (owner/repo/folder) at shipped_commit and installed in /usr/share/sounds/NAME.
+# Replaces the lines between the markers in packages/mars-desktop/PKGBUILD. Run by tools/bump.
+#   tools/sounds GIT_DIR COMMIT
+import re
+import subprocess
+import sys
+import tomllib
+from pathlib import Path
+
+BEGIN = "# BEGIN sounds: written by tools/sounds from the sound themes at _commit\n"
+END = "# END sounds\n"
+SHA1 = re.compile(r"[0-9a-f]{40}")
+SHA256 = re.compile(r"[0-9a-f]{64}")
+SEGMENT = r"[A-Za-z0-9][A-Za-z0-9._-]*"
+FROM = re.compile(rf"{SEGMENT}/{SEGMENT}(/{SEGMENT})*")
+INSIDE = re.compile(rf"{SEGMENT}(/{SEGMENT})*")
+NAME = re.compile(r"[a-z0-9][a-z0-9_-]*")
+
+
+def die(message):
+    sys.exit(f"sounds: {message}")
+
+
+def git(git_dir, *args):
+    return subprocess.run(["git", "--git-dir", git_dir, *args], check=True, capture_output=True).stdout
+
+
+def files(git_dir, commit):
+    names = git(git_dir, "ls-tree", "--name-only", commit, "theme/sounds/").decode().split()
+    found = {}
+    for sums in sorted(n for n in names if n.endswith(".sha256")):
+        theme = sums.rsplit("/", 1)[-1].removesuffix(".sha256")
+        if not NAME.fullmatch(theme):
+            die(f"{sums}: {theme} isn't a theme name")
+        toml = sums.removesuffix(".sha256") + ".toml"
+        if toml not in names:
+            die(f"{sums} has no {toml}")
+        listed = tomllib.loads(git(git_dir, "show", f"{commit}:{toml}").decode())
+        source, at = listed.get("shipped_from"), listed.get("shipped_commit")
+        if not isinstance(source, str) or not FROM.fullmatch(source) or ".." in source.split("/"):
+            die(f"{toml}: shipped_from isn't owner/repo/folder")
+        if not isinstance(at, str) or not SHA1.fullmatch(at):
+            die(f"{toml}: shipped_commit isn't a full commit id")
+        owner, repo, folder = (source.split("/", 2) + [""])[:3]
+        for line in git(git_dir, "show", f"{commit}:{sums}").decode().splitlines():
+            parts = line.split()
+            if len(parts) != 2 or not SHA256.fullmatch(parts[0]) or not INSIDE.fullmatch(parts[1]):
+                die(f"{sums}: {line!r} isn't a sha256 and a path inside the theme")
+            sum_, inside = parts
+            if ".." in inside.split("/"):
+                die(f"{sums}: {inside} leaves the theme")
+            url_path = "/".join(p for p in (folder, inside) if p)
+            found[f"{theme}/{inside}"] = (f"https://raw.githubusercontent.com/{owner}/{repo}/{at}/{url_path}", sum_)
+    return found
+
+
+def download_name(file, file_sum):
+    # makepkg keeps downloads by this name in SRCDEST between builds: the sum in it makes a
+    # file changed at the same path a new download, not a cached file that fails its sum
+    return f"{file_sum[:16]}-{file.rsplit('/', 1)[-1]}"
+
+
+def block(found):
+    names = [download_name(f, s) for f, (_, s) in found.items()]
+    if len(set(names)) != len(names):
+        die("two sound files share a download name")
+    lines = [BEGIN, "_sounds=(\n"]
+    lines += [f"  {f}\n" for f in found]
+    lines += [")\n", "_sound_files=(\n"]
+    lines += [f"  {n}\n" for n in names]
+    lines += [")\n", "_sound_sources=(\n"]
+    lines += [f'  "{n}::{url}"\n' for n, (url, _) in zip(names, found.values())]
+    lines += [")\n", "_sound_sums=(\n"]
+    lines += [f"  {s}\n" for _, s in found.values()]
+    lines += [")\n", END]
+    return "".join(lines)
+
+
+def main():
+    if len(sys.argv) != 3:
+        sys.exit("usage: tools/sounds GIT_DIR COMMIT")
+    pkgbuild = Path(__file__).resolve().parent.parent / "packages/mars-desktop/PKGBUILD"
+    text = pkgbuild.read_text()
+    if text.count(BEGIN) != 1 or text.count(END) != 1 or text.index(BEGIN) > text.index(END):
+        die(f"{pkgbuild}: no single BEGIN/END sounds block")
+    head, rest = text.split(BEGIN)
+    tail = rest.split(END, 1)[1]
+    found = files(sys.argv[1], sys.argv[2])
+    pkgbuild.write_text(head + block(found) + tail)
+    print(f"sounds: {len(found)} files for mars-desktop")
+
+
+main()

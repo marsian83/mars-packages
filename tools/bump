@@ -39,6 +39,8 @@ fi
 
 # mars-desktop's wallpapers, from the themes at the commit (before anything else is written)
 "$repo/tools/wallpapers" "$git_dir" "$commit"
+# and its sound themes, from the sums beside their catalog files
+"$repo/tools/sounds" "$git_dir" "$commit"
 # and the Arch packages the mars package needs, from packages.txt at the commit
 "$repo/tools/depends" "$git_dir" "$commit"
 
