@@ -160,6 +160,7 @@ optdepends=(
   'github-cli: the Welcome screen signs in to GitHub through it'
   'micro: edits text files in the terminal'
   'mpv: plays video and audio files'
+  'yay: installs AUR packages from the terminal'
   'zen-browser-bin: the web browser'
   'intel-compute-runtime: Intel graphics: the GPU runtime dictation runs on'
   'intel-media-driver: Intel graphics: video decoding'

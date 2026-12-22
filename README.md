@@ -59,7 +59,7 @@ Optional packages, which the Store can add or remove:
 | `mars-ext-*` | Extensions, one package each: Claude Code sessions in the bar, and settings pages for Galaxy Buds, Sony, Bose, Soundcore, Nothing, Huawei and Marshall audio in the Bluetooth panel |
 | `libfprint-egismoc-sdcp` | libfprint for Egis match-on-chip fingerprint readers that stock libfprint can't drive. Settings > Drivers offers it on a machine that has one |
 
-`otf-geist`, `zen-browser-bin` and `fetch-git` come from the AUR and are rebuilt here with their sources pinned.
+`otf-geist`, `zen-browser-bin`, `fetch-git` and `yay` come from the AUR and are rebuilt here with their sources pinned.
 
 ## How it's built
 
