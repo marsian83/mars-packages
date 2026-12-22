@@ -1,9 +1,9 @@
 # Stamped by tools/stamp from packages/mars-version.sh
 pkgname=mars-system
-pkgver=2026.12.18.1
+pkgver=2026.12.22
 pkgrel=1
-_commit=5fa31efb83deed77a3806b51381f280f8b69207f
-_sum=bd810db2e146dab7e6c7caa6a2e766b7479e235cd581599f9707b32ce18784ac
+_commit=8fe0e7d9979e5ece86972147e7c2db175425976f
+_sum=f0b6283324b9791395620b5de51fe3483c9b247e661c7dc288a4ddcec00f370a
 _urgent=
 pkgdesc="Mars Linux's system side: root helpers, system units, polkit, udev, tmpfiles, sysusers and pacman hooks"
 arch=(x86_64)

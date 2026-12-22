@@ -1,6 +1,6 @@
 # Stamped by tools/stamp from packages/mars-version.sh
 pkgname=mars
-pkgver=2026.12.18.1
+pkgver=2026.12.22
 pkgrel=1
 pkgdesc='Mars Linux: the whole desktop, and the Arch packages it uses'
 arch=(any)
@@ -45,6 +45,7 @@ depends=(
   ffmpeg
   foot
   fprintd
+  fwupd
   fzf
   ghostty
   gnome-keyring
