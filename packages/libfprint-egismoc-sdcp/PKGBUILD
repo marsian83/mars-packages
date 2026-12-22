@@ -16,13 +16,17 @@ checkdepends=(python-cairo python-gobject umockdev)
 provides=("libfprint=$pkgver" libfprint-2.so=2-64)
 conflicts=(libfprint)
 source=("git+${url}.git#commit=${_commit}"
-        egismoc-wait-for-finger.patch)
+        egismoc-wait-for-finger.patch
+        etu905-test-cancel-race.patch)
 sha256sums=('2913980f4abfabb86d0c342f001c6bf9dd3baa058b7ddc7e1d7528bf1b5061d9'
-            '7a20afbbb85e99058433a528a312c7ec21d4311705804b7e4fee2e7931b5643d')
+            '7a20afbbb85e99058433a528a312c7ec21d4311705804b7e4fee2e7931b5643d'
+            '2d740dc1aee7d11406050813deaf387026cb6ce314c6c53a1cff378c00707d33')
 
 prepare() {
   cd "$_pkgname"
   patch -Np1 -i ../egismoc-wait-for-finger.patch
+  # one of its tests cancels before the replayed reader has seen the request, and fails on a busy machine
+  patch -Np1 -i ../etu905-test-cancel-race.patch
 }
 
 build() {
