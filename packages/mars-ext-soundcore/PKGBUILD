@@ -1,0 +1,46 @@
+# Stamped by tools/stamp from packages/mars-version.sh
+pkgname=mars-ext-soundcore
+pkgver=2026.12.22
+pkgrel=1
+_commit=8fe0e7d9979e5ece86972147e7c2db175425976f
+_sum=f0b6283324b9791395620b5de51fe3483c9b247e661c7dc288a4ddcec00f370a
+pkgdesc='The Soundcore extension for Mars: noise cancellation and settings for Anker Soundcore audio'
+arch=(x86_64)
+url='https://github.com/marsian83/mars'
+license=(GPL-3.0-or-later)
+depends=(
+  "mars-shell=$pkgver"
+  glibc
+  libgcc
+)
+makedepends=(
+  cargo
+  git
+  python
+)
+source=("mars::git+$url.git#commit=$_commit")
+sha256sums=("$_sum")
+
+prepare() {
+  cd mars/src/extensions/soundcore
+  export RUSTUP_TOOLCHAIN=stable
+  cargo fetch --locked --target "$(rustc --print host-tuple)"
+}
+
+_make() {
+  export RUSTUP_TOOLCHAIN=stable
+  export CARGO_NET_OFFLINE=true
+  RUSTFLAGS=${RUSTFLAGS//-C debuginfo=2/-C debuginfo=line-tables-only}
+  export RUSTFLAGS
+  export CARGO_PROFILE_RELEASE_STRIP=false
+  export CARGO_PROFILE_RELEASE_INCREMENTAL=false
+  make -C "$srcdir/mars/src/extensions/soundcore" CARGO_TARGET_DIR="$srcdir/target" "$@"
+}
+
+build() {
+  _make program
+}
+
+package() {
+  _make install PREFIX=/usr DESTDIR="$pkgdir"
+}

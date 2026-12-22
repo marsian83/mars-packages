@@ -56,6 +56,7 @@ Optional packages, which the Store can add or remove:
 | `mars-camera` | The camera service |
 | `mars-camera-intel` | Intel's camera stack for Lunar Lake laptops |
 | `mars-dictate` | Hold-to-talk dictation. Its speech models download only when it's turned on |
+| `mars-ext-*` | Extensions, one package each: Claude Code sessions in the bar, and settings pages for Galaxy Buds, Sony, Bose, Soundcore, Nothing, Huawei and Marshall audio in the Bluetooth panel |
 | `libfprint-egismoc-sdcp` | libfprint for Egis match-on-chip fingerprint readers that stock libfprint can't drive. Settings > Drivers offers it on a machine that has one |
 
 `otf-geist`, `zen-browser-bin` and `fetch-git` come from the AUR and are rebuilt here with their sources pinned.

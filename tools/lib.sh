@@ -28,6 +28,8 @@ build_order=(
   mars-system mars-hw mars-plymouth mars-undo mars-mount mars-nightlight mars-qt-theme mars-shell
   mars-shell-send mars-gio-launch mars-hypr-plugins mars-desktop
   mars-inbox mars-link mars-camera mars-camera-intel mars-dictate mars-ext-claude
+  mars-ext-galaxy-buds mars-ext-sony-headphones mars-ext-bose-audio mars-ext-soundcore
+  mars-ext-nothing-audio mars-ext-huawei-audio mars-ext-marshall
   mars
 )
 # Packages with a version of their own that are compiled against Arch's libraries: tools/nightly
