@@ -12,8 +12,11 @@ license=(GPL-3.0-or-later)
 depends=(
   "mars-camera=$pkgver"
   "mars-desktop=$pkgver"
+  "mars-dictate=$pkgver"
   "mars-gio-launch=$pkgver"
   "mars-hypr-plugins=$pkgver"
+  "mars-inbox=$pkgver"
+  "mars-link=$pkgver"
   "mars-mount=$pkgver"
   "mars-nightlight=$pkgver"
   "mars-qt-theme=$pkgver"
@@ -151,9 +154,6 @@ depends=(
   # END packages.txt
 )
 optdepends=(
-  "mars-dictate: hold-to-talk dictation"
-  "mars-inbox: the Inbox (WhatsApp, Telegram, Slack, Gmail)"
-  "mars-link: phones and tablets (Devices)"
   'btop: what is running, in the terminal'
   'fastfetch: system info in the terminal'
   'fetch-git: the spinning distro logo beside fastfetch'

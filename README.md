@@ -43,6 +43,10 @@ Both are served from this repository's GitHub releases. A package reaches `[mars
 | `mars-mount` | Drives and network shares for Files |
 | `mars-gio-launch` | Starts GLib apps through `mars-core`, each in its own scope |
 | `mars-shell-send` | How keys and scripts reach the running shell |
+| `mars-inbox` | Inbox for WhatsApp, Telegram, Slack and Gmail |
+| `mars-link` | The phone and tablet link |
+| `mars-camera` | The camera service |
+| `mars-dictate` | Hold-to-talk dictation. Its speech models download only when it's turned on |
 | `mars-keyring` | The keys that sign these repositories |
 | `mars-mirrorlist` | Where the repositories are served from |
 | `mars-snapshot` | The day of Arch Linux that Mars was last tested against |
@@ -51,11 +55,7 @@ Optional packages, which the Store can add or remove:
 
 | Package | What's in it |
 |---|---|
-| `mars-inbox` | Inbox for WhatsApp, Telegram, Slack and Gmail |
-| `mars-link` | The phone and tablet link |
-| `mars-camera` | The camera service |
 | `mars-camera-intel` | Intel's camera stack for Lunar Lake laptops |
-| `mars-dictate` | Hold-to-talk dictation. Its speech models download only when it's turned on |
 | `mars-ext-*` | Extensions, one package each: Claude Code sessions in the bar, and settings pages for Galaxy Buds, Sony, Bose, Soundcore, Nothing, Huawei and Marshall audio in the Bluetooth panel |
 | `libfprint-egismoc-sdcp` | libfprint for Egis match-on-chip fingerprint readers that stock libfprint can't drive. Settings > Drivers offers it on a machine that has one |
 
