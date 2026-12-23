@@ -5,7 +5,8 @@
 # differs from the local file stops the run (a package file is never replaced). Then the
 # signatures, the files list and the database that changed (a signature after tools/add
 # --resign) are uploaded under temporary names, checked, and renamed into place, the database
-# last and right after its signature. While a file is swapped, a client may find it missing or
+# last and right after its signature. Arch's package lists (tools/arch-lists) go up with them, just
+# before the database, and must be of the day the listed mars-snapshot names. While a file is swapped, a client may find it missing or
 # find a new signature beside the old database; pacman refuses both, so it fails closed, and
 # `pacman -Sy` works again a moment later. Every file is checked against GitHub's checksum once
 # it has arrived.
@@ -26,6 +27,11 @@ flock 9
   { echo "upload: a tools/add run on $dir didn't finish; run tools/add $dir first" >&2; exit 1; }
 
 "$here/verify" "$dir"
+listed=$(listing "$dir/$name.db")
+snapshot=$(awk '$3 == "mars-snapshot" { print $4 }' <<<"$listed")
+arch_day=$(tr -d / 2>/dev/null <"$dir/arch/day") || arch_day=
+[ -n "$snapshot" ] && [ "$arch_day" = "${snapshot%-*}" ] ||
+  { echo "upload: $name has mars-snapshot ${snapshot:-none} and Arch's lists of ${arch_day:-no day}: run tools/arch-lists $dir" >&2; exit 1; }
 
 if ! gh release view "$name" --repo "$github" >/dev/null 2>&1; then
   gh release create "$name" --repo "$github" --title "[$name] repository" --latest=false \
@@ -109,19 +115,19 @@ publish() {
   wait_for_digest "$asset"
   [ "${asset_digest[$asset]}" != "$(sha256 "$path")" ] || return 0
   case $asset in
-    *.sig | "$name.db" | "$name.files") ;;
+    *.sig | "$name.db" | "$name.files" | core.db | core.files | extra.db | extra.files | multilib.db | multilib.files) ;;
     *) echo "upload: the published $asset differs from $path" >&2; exit 1 ;;
   esac
   cp "$path" "$outgoing/$asset.new"
   swaps+=("$asset.new")
   swapping[$asset.new]=1
 }
-listed=$(listing "$dir/$name.db")
 while read -r file _; do
   [ -n "$file" ] || continue
   publish "$dir/$file" "$file" packages
   publish "$dir/$file.sig" "$file.sig" packages
 done <<<"$listed"
+for list in "${arch_lists[@]}"; do publish "$dir/arch/$list" "$list" databases; done
 for database in files db; do
   for suffix in .sig ""; do
     cp "$dir/$name.$database.tar.zst$suffix" "$outgoing/$name.$database$suffix"

@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Puts Arch's package lists of the day mars-snapshot names into a repository folder, for
+# tools/upload to publish beside the repository's own database. Machines read both from there, so
+# one sync (`pacman -Syu`) always gets the Arch that Mars's packages were built against.
+#   tools/arch-lists REPO_DIR
+# They come from the Arch Archive, over HTTPS (Arch doesn't sign its lists, only its packages), and
+# land in REPO_DIR/arch: core, extra and multilib, each as .db and .files, and day, written last.
+set -euo pipefail
+here=$(dirname "$(realpath "$0")")
+. "$here/lib.sh"
+dir=$(realpath "${1:?usage: tools/arch-lists REPO_DIR}")
+day=$(snapshot_day "$(dirname "$here")")
+[ -n "$day" ] || { echo "arch-lists: no YYYYMMDD pkgver in mars-snapshot" >&2; exit 1; }
+[ "$(cat "$dir/arch/day" 2>/dev/null)" != "$day" ] || { echo "arch-lists: $dir has Arch of $day"; exit 0; }
+rm -rf "$dir/arch.part"
+mkdir "$dir/arch.part"
+trap 'rm -rf "$dir/arch.part"' EXIT
+transfers=()
+for list in "${arch_lists[@]}"; do
+  transfers+=(-o "$dir/arch.part/$list" "https://archive.archlinux.org/repos/$day/${list%.*}/os/x86_64/$list")
+done
+curl -fsSL --parallel --retry 5 --retry-all-errors --speed-time 60 --speed-limit 1000 "${transfers[@]}"
+for list in "${arch_lists[@]}"; do
+  [ "$(bsdtar -tf "$dir/arch.part/$list" | wc -l)" -gt 1 ] || { echo "arch-lists: $list of $day can't be read" >&2; exit 1; }
+done
+echo "$day" >"$dir/arch.part/day"
+rm -rf "$dir/arch"
+mv "$dir/arch.part" "$dir/arch"
+echo "arch-lists: $dir has Arch of $day"

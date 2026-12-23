@@ -83,10 +83,12 @@ done
 [ "${main_package:-}" = "$version-1" ] || fail "$version has no mars package of that version"
 
 "$repo/tools/add" "$repos/mars-testing" "${packages[@]}"
+"$repo/tools/arch-lists" "$repos/mars-testing"
 [ -n "$rehearse" ] || "$repo/tools/upload" "$repos/mars-testing"
 promoted=()
 for package in "${packages[@]}"; do promoted+=("$repos/mars-testing/$(basename "$package")"); done
 "$repo/tools/add" "$repos/mars" "${promoted[@]}"
+"$repo/tools/arch-lists" "$repos/mars"
 if [ -n "$rehearse" ]; then
   echo "rehearsed Mars $version: signed here, nothing uploaded or pushed"
   exit 0

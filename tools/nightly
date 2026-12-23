@@ -172,6 +172,7 @@ try() {
   repo-add --quiet --sign --key "$test_key" "$testing/mars.db.tar.zst" "$testing"/*.pkg.tar.zst >"$logs/repo-add.log" 2>&1
   gpgconf --kill all
   unset GNUPGHOME
+  "$repo/tools/arch-lists" "$testing"
 
   # The tests are the commit's own, so they know what that version ships
   tests=${MARS_TESTS:-$work/tests/packages}

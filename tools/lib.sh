@@ -40,6 +40,10 @@ arch_bound=(libfprint-egismoc-sdcp)
 pins=(_qt:qt6-base _hyprland:hyprland _aquamarine:aquamarine _hyprutils:hyprutils
   _hyprlang:hyprlang _hyprgraphics:hyprgraphics _hyprcursor:hyprcursor)
 
+# Arch's package lists, published beside Mars's own (tools/arch-lists): the files lists first, so
+# the lists pacman upgrades from change last
+arch_lists=({core,extra,multilib}.files {core,extra,multilib}.db)
+
 # snapshot_day REPO: the YYYY/MM/DD that mars-snapshot's pkgver names
 snapshot_day() {
   sed -n 's/^pkgver=\([0-9]\{4\}\)\([0-9]\{2\}\)\([0-9]\{2\}\)$/\1\/\2\/\3/p' "$1/packages/mars-snapshot/PKGBUILD"
