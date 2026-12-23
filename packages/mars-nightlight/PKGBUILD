@@ -1,9 +1,9 @@
 # Stamped by tools/stamp from packages/mars-version.sh
 pkgname=mars-nightlight
-pkgver=2026.12.22
+pkgver=2026.12.22.1
 pkgrel=1
-_commit=8fe0e7d9979e5ece86972147e7c2db175425976f
-_sum=f0b6283324b9791395620b5de51fe3483c9b247e661c7dc288a4ddcec00f370a
+_commit=77a5492bd63f24332cd51cfbef4d97d5561fd499
+_sum=6347bd3aa47f0b3e33c5a61b69b9f4489a796a436bcdfb780ee5dd774ae6c598
 pkgdesc='Night light for Mars Linux: warms the screen through Hyprland on a schedule'
 arch=(x86_64)
 url='https://github.com/marsian83/mars'

@@ -1,5 +1,5 @@
 pkgname=mars-snapshot
-pkgver=20261207
+pkgver=20261222
 pkgrel=1
 pkgdesc='The day of Arch Linux that Mars Linux was last tested against'
 arch=(any)
