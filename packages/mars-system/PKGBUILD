@@ -9,7 +9,7 @@ pkgdesc="Mars Linux's system side: root helpers, system units, polkit, udev, tmp
 arch=(x86_64)
 url='https://github.com/marsian83/mars'
 license=(GPL-3.0-or-later)
-depends=(bash bluez fwupd iwd mars-keyring mars-mirrorlist mars-snapshot polkit python sudo systemd ufw)
+depends=(avahi bash bluez cups fwupd iwd mars-keyring mars-mirrorlist mars-snapshot polkit python sudo systemd ufw)
 provides=(${_urgent:+"mars-urgent=$_urgent"})
 makedepends=(git)
 install=mars-system.install
