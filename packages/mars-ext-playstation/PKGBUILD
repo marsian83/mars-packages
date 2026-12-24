@@ -1,0 +1,46 @@
+# Stamped by tools/stamp from packages/mars-version.sh
+pkgname=mars-ext-playstation
+pkgver=2026.12.22.1
+pkgrel=1
+_commit=77a5492bd63f24332cd51cfbef4d97d5561fd499
+_sum=6347bd3aa47f0b3e33c5a61b69b9f4489a796a436bcdfb780ee5dd774ae6c598
+pkgdesc='The PlayStation extension for Mars: light, vibration and power settings for PlayStation controllers'
+arch=(x86_64)
+url='https://github.com/marsian83/mars'
+license=(GPL-3.0-or-later)
+depends=(
+  "mars-shell=$pkgver"
+  glibc
+  libgcc
+)
+makedepends=(
+  cargo
+  git
+  python
+)
+source=("mars::git+$url.git#commit=$_commit")
+sha256sums=("$_sum")
+
+prepare() {
+  cd mars/src/extensions/playstation
+  export RUSTUP_TOOLCHAIN=stable
+  cargo fetch --locked --target "$(rustc --print host-tuple)"
+}
+
+_make() {
+  export RUSTUP_TOOLCHAIN=stable
+  export CARGO_NET_OFFLINE=true
+  RUSTFLAGS=${RUSTFLAGS//-C debuginfo=2/-C debuginfo=line-tables-only}
+  export RUSTFLAGS
+  export CARGO_PROFILE_RELEASE_STRIP=false
+  export CARGO_PROFILE_RELEASE_INCREMENTAL=false
+  make -C "$srcdir/mars/src/extensions/playstation" CARGO_TARGET_DIR="$srcdir/target" "$@"
+}
+
+build() {
+  _make program
+}
+
+package() {
+  _make install PREFIX=/usr DESTDIR="$pkgdir"
+}
