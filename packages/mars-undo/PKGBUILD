@@ -30,7 +30,7 @@ optdepends=(
   'sudo: Finish Update, in a terminal'
   'xdg-terminal-exec: opens that terminal'
 )
-backup=(etc/mars-undo/watch)
+backup=(etc/mars-undo/watch etc/mkinitcpio.conf.d/20-mars-undo.conf)
 install=mars-undo.install
 source=("mars::git+$url.git#commit=$_commit")
 sha256sums=("$_sum")
