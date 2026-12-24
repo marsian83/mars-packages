@@ -1,9 +1,9 @@
 # Stamped by tools/stamp from packages/mars-version.sh
 pkgname=mars-ext-sony-headphones
-pkgver=2026.12.22.1
+pkgver=2026.12.24.3
 pkgrel=1
-_commit=77a5492bd63f24332cd51cfbef4d97d5561fd499
-_sum=6347bd3aa47f0b3e33c5a61b69b9f4489a796a436bcdfb780ee5dd774ae6c598
+_commit=603250dad8041cda8a25b4d0d731a90ee1c9efb3
+_sum=c615b877005d51c914fbb97157766dc7a6e6ffc891a80323720cb66401ab044e
 pkgdesc='The Sony extension for Mars: noise control and settings for Sony headphones and earbuds'
 arch=(x86_64)
 url='https://github.com/marsian83/mars'

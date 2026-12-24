@@ -1,9 +1,9 @@
 # Stamped by tools/stamp from packages/mars-version.sh
 pkgname=mars-desktop
-pkgver=2026.12.22.1
+pkgver=2026.12.24.3
 pkgrel=1
-_commit=77a5492bd63f24332cd51cfbef4d97d5561fd499
-_sum=6347bd3aa47f0b3e33c5a61b69b9f4489a796a436bcdfb780ee5dd774ae6c598
+_commit=603250dad8041cda8a25b4d0d731a90ee1c9efb3
+_sum=c615b877005d51c914fbb97157766dc7a6e6ffc891a80323720cb66401ab044e
 pkgdesc="The Mars Linux desktop's files: Hyprland settings, theme, scripts, user units, desktop entries and defaults"
 arch=(any)
 url='https://github.com/marsian83/mars'
@@ -203,25 +203,25 @@ _sound_files=(
   7ce98d87f2980639-dialog-warning.oga
   0bf0abd738c1e890-message-new-instant.oga
   7262bcfc640d1318-message.oga
-  cb8ec04c11a891a5-phone-incoming-call.oga
+  6f31968d639ab43b-phone-incoming-call.oga
   20fafadcaa65309d-power-plug.oga
   f7abc90d8107ddf5-screen-capture.oga
 )
 _sound_sources=(
-  "a77bb49b7c498378-index.theme::https://raw.githubusercontent.com/marsian83/mars-sounds/9e874db85b037d1351c842cf33ab072dfff08c99/mars-belen/index.theme"
-  "b708b987ce162bc9-alarm-clock-elapsed.oga::https://raw.githubusercontent.com/marsian83/mars-sounds/9e874db85b037d1351c842cf33ab072dfff08c99/mars-belen/stereo/alarm-clock-elapsed.oga"
-  "c73f6980dcafe79d-audio-volume-change.oga::https://raw.githubusercontent.com/marsian83/mars-sounds/9e874db85b037d1351c842cf33ab072dfff08c99/mars-belen/stereo/audio-volume-change.oga"
-  "da4bd77f6ea70613-battery-low.oga::https://raw.githubusercontent.com/marsian83/mars-sounds/9e874db85b037d1351c842cf33ab072dfff08c99/mars-belen/stereo/battery-low.oga"
-  "7c5fc8d2d092531b-bell.oga::https://raw.githubusercontent.com/marsian83/mars-sounds/9e874db85b037d1351c842cf33ab072dfff08c99/mars-belen/stereo/bell.oga"
-  "66d53b2a6d85e2c5-complete.oga::https://raw.githubusercontent.com/marsian83/mars-sounds/9e874db85b037d1351c842cf33ab072dfff08c99/mars-belen/stereo/complete.oga"
-  "b2012e69722656c6-desktop-login.oga::https://raw.githubusercontent.com/marsian83/mars-sounds/9e874db85b037d1351c842cf33ab072dfff08c99/mars-belen/stereo/desktop-login.oga"
-  "8408aab1e3e6a8bb-dialog-error.oga::https://raw.githubusercontent.com/marsian83/mars-sounds/9e874db85b037d1351c842cf33ab072dfff08c99/mars-belen/stereo/dialog-error.oga"
-  "7ce98d87f2980639-dialog-warning.oga::https://raw.githubusercontent.com/marsian83/mars-sounds/9e874db85b037d1351c842cf33ab072dfff08c99/mars-belen/stereo/dialog-warning.oga"
-  "0bf0abd738c1e890-message-new-instant.oga::https://raw.githubusercontent.com/marsian83/mars-sounds/9e874db85b037d1351c842cf33ab072dfff08c99/mars-belen/stereo/message-new-instant.oga"
-  "7262bcfc640d1318-message.oga::https://raw.githubusercontent.com/marsian83/mars-sounds/9e874db85b037d1351c842cf33ab072dfff08c99/mars-belen/stereo/message.oga"
-  "cb8ec04c11a891a5-phone-incoming-call.oga::https://raw.githubusercontent.com/marsian83/mars-sounds/9e874db85b037d1351c842cf33ab072dfff08c99/mars-belen/stereo/phone-incoming-call.oga"
-  "20fafadcaa65309d-power-plug.oga::https://raw.githubusercontent.com/marsian83/mars-sounds/9e874db85b037d1351c842cf33ab072dfff08c99/mars-belen/stereo/power-plug.oga"
-  "f7abc90d8107ddf5-screen-capture.oga::https://raw.githubusercontent.com/marsian83/mars-sounds/9e874db85b037d1351c842cf33ab072dfff08c99/mars-belen/stereo/screen-capture.oga"
+  "a77bb49b7c498378-index.theme::https://raw.githubusercontent.com/marsian83/mars-sounds/8b5eccec02977e5adb9b22d2334d5b4dce4dab57/mars-belen/index.theme"
+  "b708b987ce162bc9-alarm-clock-elapsed.oga::https://raw.githubusercontent.com/marsian83/mars-sounds/8b5eccec02977e5adb9b22d2334d5b4dce4dab57/mars-belen/stereo/alarm-clock-elapsed.oga"
+  "c73f6980dcafe79d-audio-volume-change.oga::https://raw.githubusercontent.com/marsian83/mars-sounds/8b5eccec02977e5adb9b22d2334d5b4dce4dab57/mars-belen/stereo/audio-volume-change.oga"
+  "da4bd77f6ea70613-battery-low.oga::https://raw.githubusercontent.com/marsian83/mars-sounds/8b5eccec02977e5adb9b22d2334d5b4dce4dab57/mars-belen/stereo/battery-low.oga"
+  "7c5fc8d2d092531b-bell.oga::https://raw.githubusercontent.com/marsian83/mars-sounds/8b5eccec02977e5adb9b22d2334d5b4dce4dab57/mars-belen/stereo/bell.oga"
+  "66d53b2a6d85e2c5-complete.oga::https://raw.githubusercontent.com/marsian83/mars-sounds/8b5eccec02977e5adb9b22d2334d5b4dce4dab57/mars-belen/stereo/complete.oga"
+  "b2012e69722656c6-desktop-login.oga::https://raw.githubusercontent.com/marsian83/mars-sounds/8b5eccec02977e5adb9b22d2334d5b4dce4dab57/mars-belen/stereo/desktop-login.oga"
+  "8408aab1e3e6a8bb-dialog-error.oga::https://raw.githubusercontent.com/marsian83/mars-sounds/8b5eccec02977e5adb9b22d2334d5b4dce4dab57/mars-belen/stereo/dialog-error.oga"
+  "7ce98d87f2980639-dialog-warning.oga::https://raw.githubusercontent.com/marsian83/mars-sounds/8b5eccec02977e5adb9b22d2334d5b4dce4dab57/mars-belen/stereo/dialog-warning.oga"
+  "0bf0abd738c1e890-message-new-instant.oga::https://raw.githubusercontent.com/marsian83/mars-sounds/8b5eccec02977e5adb9b22d2334d5b4dce4dab57/mars-belen/stereo/message-new-instant.oga"
+  "7262bcfc640d1318-message.oga::https://raw.githubusercontent.com/marsian83/mars-sounds/8b5eccec02977e5adb9b22d2334d5b4dce4dab57/mars-belen/stereo/message.oga"
+  "6f31968d639ab43b-phone-incoming-call.oga::https://raw.githubusercontent.com/marsian83/mars-sounds/8b5eccec02977e5adb9b22d2334d5b4dce4dab57/mars-belen/stereo/phone-incoming-call.oga"
+  "20fafadcaa65309d-power-plug.oga::https://raw.githubusercontent.com/marsian83/mars-sounds/8b5eccec02977e5adb9b22d2334d5b4dce4dab57/mars-belen/stereo/power-plug.oga"
+  "f7abc90d8107ddf5-screen-capture.oga::https://raw.githubusercontent.com/marsian83/mars-sounds/8b5eccec02977e5adb9b22d2334d5b4dce4dab57/mars-belen/stereo/screen-capture.oga"
 )
 _sound_sums=(
   a77bb49b7c49837859f2e83f64b7718e34c412ccfb5e9f42e639b05a8fbf068a
@@ -235,7 +235,7 @@ _sound_sums=(
   7ce98d87f2980639e1b00e6c73d3a0f38ed122792e9d41560b53383248238b3f
   0bf0abd738c1e89077c168372ea0a501385fce073c2eee63827a0d8150356c4a
   7262bcfc640d13182d08dd245b0a1c822fd505bad70f281747736253ec7e1d66
-  cb8ec04c11a891a5320a4548ee9109c8118ebbff15d7d708777a3c3c32f70e61
+  6f31968d639ab43b9f8559ea2079c93d89511683e6b1514a00f7e000a4f7fcfd
   20fafadcaa65309d9161c038251061c5abac0e619095b2f80a12a4f60d50977b
   f7abc90d8107ddf59ab9d2dd9f86a1a111e9ef1ab5a53a4a0532fca5a109e3bc
 )

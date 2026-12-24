@@ -1,6 +1,6 @@
 pkgname=mars-snapshot
-pkgver=20261222
-pkgrel=2
+pkgver=20261223
+pkgrel=1
 pkgdesc='The day of Arch Linux that Mars Linux was last tested against'
 arch=(any)
 url='https://github.com/marsian83/mars-packages'

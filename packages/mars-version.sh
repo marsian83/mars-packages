@@ -3,10 +3,10 @@
 # Sourced by the tools, never by a PKGBUILD: a PKGBUILD reads the same on its own.
 
 # The version of every package built from the Mars source, and the commit it is built from
-pkgver=2026.12.22.1
-_commit=77a5492bd63f24332cd51cfbef4d97d5561fd499
+pkgver=2026.12.24.3
+_commit=603250dad8041cda8a25b4d0d731a90ee1c9efb3
 # sha256 of `git archive --format tar $_commit`, what makepkg checks a git source against
-_sum=6347bd3aa47f0b3e33c5a61b69b9f4489a796a436bcdfb780ee5dd774ae6c598
+_sum=c615b877005d51c914fbb97157766dc7a6e6ffc891a80323720cb66401ab044e
 # The last release whose tag says "Urgent: yes", or nothing. mars-system provides it as
 # mars-urgent=VERSION, and a machine older than it is told of the update at once
 _urgent=

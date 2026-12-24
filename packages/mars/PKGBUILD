@@ -1,6 +1,6 @@
 # Stamped by tools/stamp from packages/mars-version.sh
 pkgname=mars
-pkgver=2026.12.22.1
+pkgver=2026.12.24.3
 pkgrel=1
 pkgdesc='Mars Linux: the whole desktop, and the Arch packages it uses'
 arch=(any)
@@ -35,6 +35,7 @@ depends=(
   adwaita-cursors
   adwaita-fonts
   alsa-lib
+  avahi
   base-devel
   bat
   bluez
@@ -42,7 +43,10 @@ depends=(
   bubblewrap
   cava
   cliphist
+  cups
+  cups-filters
   curl
+  ddcutil
   dkms
   eza
   ffmpeg
@@ -51,6 +55,7 @@ depends=(
   fwupd
   fzf
   ghostty
+  git
   gnome-keyring
   grim
   gst-plugin-libcamera
@@ -70,6 +75,7 @@ depends=(
   hypridle
   hyprland
   hyprpicker
+  ipp-usb
   iw
   iwd
   jkqtplotter
