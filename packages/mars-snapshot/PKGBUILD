@@ -1,6 +1,6 @@
 pkgname=mars-snapshot
 pkgver=20261223
-pkgrel=1
+pkgrel=2
 pkgdesc='The day of Arch Linux that Mars Linux was last tested against'
 arch=(any)
 url='https://github.com/marsian83/mars-packages'
@@ -14,10 +14,14 @@ package() {
 ## Arch Linux as it was on ${day//\//-}, the day Mars Linux was last tested against.
 ## Mars publishes Arch's package lists of that day beside its own, so one update always gets
 ## the two that belong together. The packages themselves come from the Arch Linux Archive, which
-## keeps every version, and carry Arch's signatures.
+## keeps every version, and carry Arch's signatures. The archive drops downloads, and
+## pacman asks each line once for a package, so it is listed twice. Arch's own mirror comes last: it
+## no longer has what Arch has replaced since that day.
 ##
 
 CacheServer = https://archive.archlinux.org/packages/.all
+CacheServer = https://archive.archlinux.org/packages/.all
+CacheServer = https://geo.mirror.pkgbuild.com/\$repo/os/\$arch
 Server = https://github.com/marsian83/mars-packages/releases/download/mars
 EOF
 }
