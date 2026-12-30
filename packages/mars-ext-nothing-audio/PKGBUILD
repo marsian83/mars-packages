@@ -1,9 +1,9 @@
 # Stamped by tools/stamp from packages/mars-version.sh
 pkgname=mars-ext-nothing-audio
-pkgver=2026.12.24.3
+pkgver=2026.12.30
 pkgrel=1
-_commit=603250dad8041cda8a25b4d0d731a90ee1c9efb3
-_sum=c615b877005d51c914fbb97157766dc7a6e6ffc891a80323720cb66401ab044e
+_commit=a623c0371406f8453189a1903d72beab272c6a83
+_sum=0996d3ca8947c26798a30882432201e20ca95766f5d2cfacc03c5cd262558f51
 pkgdesc='The Nothing extension for Mars: noise control and settings for Nothing and CMF audio'
 arch=(x86_64)
 url='https://github.com/marsian83/mars'
