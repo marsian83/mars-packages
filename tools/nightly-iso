@@ -13,6 +13,8 @@
 #                      goes to iso/VERSION/ with its build.txt and manifest.json, written last
 #   MARS_BUILD_LOCK    tools/nightly's lock file, so the two never build at once
 #   MARS_VMTEST_RUN    another vmtest/run than the release's, to try a change to the tests
+#   MARS_ISO_SCRIPTS   another src/mars-iso than the release's, for a fault in the scripts that build
+#                      the ISO. What goes into it is the release's all the same (src/mars-iso/lib.sh)
 # MARS_NIGHTLY_ISO (default /var/lib/mars-nightly-iso, this account's) holds the build, logs/VERSION/
 # and status.json. Not in a private home folder: the build reads its sources there as nobody.
 set -euo pipefail
@@ -90,11 +92,12 @@ git -C "$source" bundle create -q "$scratch/mars.bundle" main "v$version"
 clear_work
 rm -rf "$home/out"
 mkdir "$home/out"
+scripts=${MARS_ISO_SCRIPTS:-$source/src/mars-iso}
 iso_step() { # SCRIPT ARGS...
   local script=$1
   shift
   say "running $script"
-  sudo env MARS_ISO_WORK="$work" MARS_ISO_OUT="$home/out" "$source/src/mars-iso/$script" "$@" \
+  sudo env MARS_ISO_WORK="$work" MARS_ISO_OUT="$home/out" "$scripts/$script" "$@" \
     >"$logs/$script.log" 2>&1 8<&- || { tail -5 "$logs/$script.log" >&2; exit 1; }
 }
 iso_step build-root "$scratch/mars.bundle"
