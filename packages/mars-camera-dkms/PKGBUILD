@@ -1,0 +1,25 @@
+# The kernel's side of the built-in camera on Intel Lunar Lake laptops (IPU7): the processing
+# unit's driver, the bridge that knows the 940XHA's sensor is mounted upside down, and the
+# sensor's driver. Mars's hardware fix mars-hw-galaxybook5-camera brings it. It builds for the
+# kernels its dkms.conf names (BUILD_EXCLUSIVE_KERNEL); on any other the kernel's own drivers load.
+pkgname=mars-camera-dkms
+pkgver=1
+pkgrel=1
+_commit=84f9debc2b35e7434a62169a0af6bf854649f02f
+pkgdesc="Camera drivers for the Samsung Galaxy Book5 Pro 14 (Intel IPU7, OV02E10), for kernel 7.3"
+arch=(any)
+url='https://github.com/marsian83/mars-camera-dkms'
+license=(GPL-2.0-only)
+depends=(dkms)
+makedepends=(git)
+source=("git+$url.git#commit=$_commit")
+sha256sums=('ffd9e88d7048d9f1c10a4448a670be63d6d2b54339e362b76adf90960b182286')
+
+package() {
+  local dest=$pkgdir/usr/src/mars-camera-$pkgver
+  cd "$pkgname"
+  grep -qx "PACKAGE_VERSION=\"$pkgver\"" dkms.conf
+  install -d "$dest"
+  cp -r --no-preserve=ownership dkms.conf Makefile bridge patches psys sensor "$dest"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

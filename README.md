@@ -59,6 +59,9 @@ Optional packages, which the Store can add or remove:
 | `mars-ext-*` | Extensions, one package each: Claude Code sessions in the bar, and settings pages for Galaxy Buds, Sony, Bose, Soundcore, Nothing, Huawei and Marshall audio and for PlayStation controllers in the Bluetooth panel |
 | `libfprint-egismoc-sdcp` | libfprint for Egis match-on-chip fingerprint readers that stock libfprint can't drive. Settings > Drivers offers it on a machine that has one |
 
+`mars-hw-*` are hardware fixes, each put only on the machines it is for. One brings drivers that
+are built on the machine: `mars-camera-dkms`, the camera of the Samsung Galaxy Book5 Pro 14.
+
 `otf-geist`, `zen-browser-bin`, `fetch-git` and `yay` come from the AUR and are rebuilt here with their sources pinned.
 
 ## How it's built

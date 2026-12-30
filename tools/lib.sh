@@ -25,6 +25,7 @@ stamp_line='# Stamped by tools/stamp from packages/mars-version.sh'
 build_order=(
   mars-keyring mars-mirrorlist mars-snapshot
   geist-font zen-browser-bin fetch-git yay libfprint-egismoc-sdcp
+  mars-camera-dkms
   mars-system mars-hw mars-plymouth mars-undo mars-mount mars-nightlight mars-qt-theme mars-shell
   mars-shell-send mars-gio-launch mars-hypr-plugins mars-desktop
   mars-inbox mars-link mars-camera mars-camera-intel mars-dictate mars-ext-claude

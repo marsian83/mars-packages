@@ -9,6 +9,7 @@ pkgname=(
   mars-hw-broadcom-wl
   mars-hw-framework-16-keyboard
   mars-hw-galaxybook
+  mars-hw-galaxybook5-camera
   mars-hw-hp-zbook-ultra-g3a-panel
   mars-hw-hp-zbook-ultra-g3a-resume
   mars-hw-intel-wifi7-eht
@@ -54,6 +55,12 @@ _fix() {
 
 package_mars-hw-galaxybook() {
   pkgdesc='Mars Linux hardware fix: Samsung Galaxy Book (firmware back after a hibernate, Fn+F5)'
+  _fix
+}
+
+package_mars-hw-galaxybook5-camera() {
+  pkgdesc="Mars hardware fix: Samsung Galaxy Book5 Pro 14 camera (Intel's drivers and libraries, right way up)"
+  depends+=(mars-camera-dkms mars-camera-intel)
   _fix
 }
 
